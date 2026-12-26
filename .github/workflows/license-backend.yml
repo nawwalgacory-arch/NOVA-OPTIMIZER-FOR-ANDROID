@@ -25,6 +25,7 @@ jobs:
       - name: Type-check Edge Functions
         run: |
           deno check supabase/functions/activate-license/index.ts
+          deno check supabase/functions/check-license/index.ts
           deno check supabase/functions/admin-create-license/index.ts
           deno check supabase/functions/admin-list-licenses/index.ts
           deno check supabase/functions/admin-revoke-license/index.ts
