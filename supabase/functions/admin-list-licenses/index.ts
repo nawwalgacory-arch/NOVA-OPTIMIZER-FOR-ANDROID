@@ -1,6 +1,6 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
-async function requireAdmin(req: Request): Promise<{ service: ReturnType<typeof createClient> | null; reason: string }> {
+async function requireAdmin(req: Request): Promise<{ service: any | null; reason: string }> {
   const url = Deno.env.get("SUPABASE_URL");
   const anonKey = Deno.env.get("SUPABASE_ANON_KEY");
   const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
@@ -34,7 +34,7 @@ Deno.serve(async (req) => {
       return Response.json({ error: access.reason }, { status });
     }
     const supabase = access.service;
-    const { data, error } = await supabase.from("licenses")
+    const { data, error }: { data: any[] | null; error: any } = await supabase.from("licenses")
       .select("id,key_hash,access_tier,duration_days,duration_months,device_limit,created_at,activated_at,expires_at,revoked_at,license_devices(install_id,activated_at,last_seen_at)")
       .order("created_at", { ascending: false }).limit(200);
     if (error) throw error;
