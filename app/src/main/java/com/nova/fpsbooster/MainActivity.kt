@@ -19,7 +19,9 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
-import java.net.InetAddress
+import java.net.HttpURLConnection
+import java.net.URL
+import android.util.Base64
 import android.text.InputType
 import android.text.Editable
 import android.text.TextWatcher
@@ -313,10 +315,10 @@ class MainActivity : Activity() {
         content.addView(button("REFRESH SYSTEM METRICS") { verifyUserAccess { showDashboard() } })
         content.addView(label("DNS TUNER • NO VPN", 17f, cyan, true))
         content.addView(label(
-            "Tes respons DNS sistem. Pilihan Private DNS: Cloudflare (one.one.one.one), Google (dns.google), Quad9 (dns.quad9.net). Penerapan dilakukan melalui pengaturan Android.",
+            "Uji Cloudflare, Google, dan Quad9 secara otomatis. NOVA merekomendasikan resolver dengan respons DoH tercepat; penerapan Private DNS tetap perlu konfirmasi di Android.",
             11f, Color.LTGRAY
         ))
-        content.addView(button("BOOST") { verifyUserAccess { showDnsChoices() } }.apply {
+        content.addView(button("BOOST") { verifyUserAccess { runDnsAutoSelection() } }.apply {
             background = GradientDrawable().apply {
                 cornerRadius = 16f
                 setColor(cyan)
@@ -326,7 +328,7 @@ class MainActivity : Activity() {
             textSize = 15f
             minHeight = 52
         })
-        content.addView(button("TEST CURRENT DNS RESPONSE") { verifyUserAccess { testCurrentDns() } })
+        content.addView(button("TEST ALL DNS PROVIDERS") { verifyUserAccess { runDnsAutoSelection() } })
         content.addView(label("GAME LIBRARY", 17f, Color.WHITE, true))
         content.addView(button("OPEN GAME LIBRARY") { showGameLibrary() })
         content.addView(button("OPEN OPTIMIZER") { showOptimizerPage() })
@@ -547,50 +549,129 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun showDnsChoices() {
-        val providers = arrayOf(
-            "Cloudflare • one.one.one.one",
-            "Google • dns.google",
-            "Quad9 • dns.quad9.net"
-        )
-        val hosts = arrayOf("one.one.one.one", "dns.google", "dns.quad9.net")
-        AlertDialog.Builder(this)
-            .setTitle("PILIH PRIVATE DNS")
-            .setItems(providers) { _, which ->
-                val clipboard = getSystemService(CLIPBOARD_SERVICE) as ClipboardManager
-                clipboard.setPrimaryClip(ClipData.newPlainText("Private DNS hostname", hosts[which]))
-                AlertDialog.Builder(this)
-                    .setTitle("DNS SIAP DITERAPKAN")
-                    .setMessage("Hostname ${hosts[which]} sudah disalin. Android akan membuka pengaturan jaringan. Cari menu Private DNS, pilih Private DNS provider hostname, tempel hostname tersebut, lalu simpan.")
-                    .setPositiveButton("BUKA PENGATURAN") { _, _ -> openPrivateDnsSettings() }
-                    .setNegativeButton("NANTI", null)
-                    .show()
-            }
-            .setNegativeButton("BATAL", null)
-            .show()
-    }
+    private data class DnsProvider(val name: String, val hostname: String, val endpoint: String)
 
-    private fun testCurrentDns() {
-        Toast.makeText(this, "Menguji DNS yang sedang digunakan…", Toast.LENGTH_SHORT).show()
+    private fun runDnsAutoSelection() {
+        val providers = listOf(
+            DnsProvider("Cloudflare", "one.one.one.one", "https://cloudflare-dns.com/dns-query"),
+            DnsProvider("Google", "dns.google", "https://dns.google/dns-query"),
+            DnsProvider("Quad9", "dns.quad9.net", "https://dns.quad9.net/dns-query")
+        )
+        val progress = AlertDialog.Builder(this)
+            .setTitle("NOVA DNS TUNER")
+            .setMessage("Menguji Cloudflare, Google, dan Quad9 melalui DNS-over-HTTPS. Mohon tunggu…")
+            .setCancelable(false)
+            .create()
+        progress.show()
         Thread {
-            val started = System.nanoTime()
-            val result = try {
-                InetAddress.getAllByName("one.one.one.one")
-                val elapsedMs = (System.nanoTime() - started) / 1_000_000
-                "Resolusi DNS berhasil dalam ${elapsedMs} ms. Ini mengukur lookup melalui DNS sistem saat ini, bukan kecepatan Wi-Fi keseluruhan."
-            } catch (e: Exception) {
-                "Tes DNS gagal: jaringan atau resolver tidak merespons. Periksa koneksi internet."
-            }
+            val results = providers.mapNotNull { provider ->
+                val samples = mutableListOf<Long>()
+                repeat(2) {
+                    val elapsed = probeDnsOverHttps(provider)
+                    if (elapsed >= 0L) samples.add(elapsed)
+                }
+                if (samples.isEmpty()) null
+                else provider to (samples.average().toLong())
+            }.sortedBy { it.second }
+
             runOnUiThread {
+                if (isFinishing || isDestroyed) {
+                    progress.dismiss()
+                    return@runOnUiThread
+                }
+                progress.dismiss()
+                if (results.isEmpty()) {
+                    AlertDialog.Builder(this)
+                        .setTitle("DNS TIDAK DAPAT DIUJI")
+                        .setMessage("Tidak ada resolver yang berhasil merespons. Periksa internet, lalu coba lagi. NOVA belum mengubah pengaturan DNS perangkat.")
+                        .setPositiveButton("COBA LAGI") { _, _ -> runDnsAutoSelection() }
+                        .setNegativeButton("TUTUP", null)
+                        .show()
+                    return@runOnUiThread
+                }
+                val best = results.first()
+                val details = buildString {
+                    append("REKOMENDASI OTOMATIS: ${best.first.name}\n")
+                    append("Hostname: ${best.first.hostname}\n")
+                    append("Rata-rata respons: ${best.second} ms\n\n")
+                    append("Hasil pengujian DoH:\n")
+                    results.forEach { (provider, latency) ->
+                        append("• ${provider.name}: ${latency} ms\n")
+                    }
+                    append("\nHasil ini mengukur waktu respons resolver DoH dari jaringan saat ini, bukan FPS atau kecepatan Wi-Fi keseluruhan. NOVA tidak mengubah DNS sistem secara diam-diam.")
+                    append("\n\nUntuk menerapkan rekomendasi, Android akan meminta konfirmasi melalui pengaturan Private DNS.")
+                }
                 AlertDialog.Builder(this)
-                    .setTitle("NOVA DNS TUNER")
-                    .setMessage(result + "\n\nPenerapan DNS privat memerlukan konfirmasi di pengaturan jaringan Android. Jika menu Private DNS tidak langsung terlihat, cari di Pengaturan > Koneksi/Jaringan > Private DNS.")
-                    .setPositiveButton("BUKA PENGATURAN") { _, _ -> openPrivateDnsSettings() }
+                    .setTitle("DNS TERCEPAT: ${best.first.name}")
+                    .setMessage(details)
+                    .setPositiveButton("SALIN & BUKA PENGATURAN") { _, _ ->
+                        val clipboard = getSystemService(CLIPBOARD_SERVICE) as ClipboardManager
+                        clipboard.setPrimaryClip(ClipData.newPlainText("Private DNS hostname", best.first.hostname))
+                        openPrivateDnsSettings()
+                    }
                     .setNegativeButton("TUTUP", null)
                     .show()
             }
         }.start()
     }
+
+    // Returns elapsed milliseconds, or -1 when the resolver fails or returns an invalid DNS answer.
+    private fun probeDnsOverHttps(provider: DnsProvider): Long {
+        var connection: HttpURLConnection? = null
+        return try {
+            val query = buildDnsAQuery("example.com")
+            val encoded = Base64.encodeToString(query, Base64.URL_SAFE or Base64.NO_WRAP or Base64.NO_PADDING)
+            val started = System.nanoTime()
+            connection = (URL(provider.endpoint + "?dns=" + encoded).openConnection() as HttpURLConnection).apply {
+                requestMethod = "GET"
+                connectTimeout = 4500
+                readTimeout = 4500
+                useCaches = false
+                setRequestProperty("Accept", "application/dns-message")
+                setRequestProperty("User-Agent", "NOVA-FPS-BOOSTER")
+            }
+            val code = connection.responseCode
+            if (code !in 200..299) return -1L
+            val response = connection.inputStream.use { it.readBytes() }
+            val elapsed = (System.nanoTime() - started) / 1_000_000L
+            if (response.size < 12) return -1L
+            val responseId = ((response[0].toInt() and 0xff) shl 8) or (response[1].toInt() and 0xff)
+            val responseFlags = response[3].toInt() and 0xff
+            val answerCount = ((response[6].toInt() and 0xff) shl 8) or (response[7].toInt() and 0xff)
+            val expectedId = ((query[0].toInt() and 0xff) shl 8) or (query[1].toInt() and 0xff)
+            if (responseId != expectedId || (responseFlags and 0x0f) != 0 || answerCount < 1) -1L else elapsed
+        } catch (_: Exception) {
+            -1L
+        } finally {
+            connection?.disconnect()
+        }
+    }
+
+    private fun buildDnsAQuery(hostname: String): ByteArray {
+        val id = java.security.SecureRandom().nextInt(65536)
+        val output = java.io.ByteArrayOutputStream()
+        output.write((id shr 8) and 0xff)
+        output.write(id and 0xff)
+        output.write(0x01) // recursion desired
+        output.write(0x00)
+        output.write(0x00); output.write(0x01) // one question
+        output.write(0x00); output.write(0x00) // answer count
+        output.write(0x00); output.write(0x00) // authority count
+        output.write(0x00); output.write(0x00) // additional count
+        hostname.split(".").forEach { part ->
+            val bytes = part.toByteArray(Charsets.US_ASCII)
+            output.write(bytes.size)
+            output.write(bytes)
+        }
+        output.write(0x00)
+        output.write(0x00); output.write(0x01) // A record
+        output.write(0x00); output.write(0x01) // IN class
+        return output.toByteArray()
+    }
+
+    private fun showDnsChoices() = runDnsAutoSelection()
+
+    private fun testCurrentDns() = runDnsAutoSelection()
 
     private fun openPrivateDnsSettings() {
         try {
