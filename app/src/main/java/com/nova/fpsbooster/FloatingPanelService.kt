@@ -91,6 +91,8 @@ class FloatingPanelService : Service() {
             val alpha = opacity / 100f
             card.alpha = alpha
             bubble.alpha = alpha
+            // At 0%, collapse the panel so only the invisible bubble's touch target remains.
+            if (opacity == 0) card.visibility = View.GONE
         }
 
         card = LinearLayout(this).apply {
