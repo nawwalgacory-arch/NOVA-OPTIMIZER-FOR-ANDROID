@@ -699,7 +699,7 @@ class MainActivity : Activity() {
             return
         }
         try {
-            val serviceIntent = Intent(this, FloatingPanelService::class.java)
+            val serviceIntent = Intent(this, FloatingPanelService::class.java).putExtra(FloatingPanelService.EXTRA_TARGET_PACKAGE, selectedPackage)
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) startForegroundService(serviceIntent) else startService(serviceIntent)
         } catch (error: Exception) {
             Toast.makeText(this, "Floating Panel tidak dapat dijalankan: ${error.message ?: "kesalahan sistem"}", Toast.LENGTH_LONG).show()
