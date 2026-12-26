@@ -333,8 +333,9 @@ class MainActivity : Activity() {
             val top = dp(58).toFloat()
             val bottom = height - dp(24).toFloat()
             val plotHeight = bottom - top
-            labels.forEachIndexed { index, value ->
-                val y = top + (plotHeight * index / (labels.size - 1))
+            labels.forEach { value ->
+                // Posisi garis bantu proporsional terhadap nilai FPS 1–150.
+                val y = bottom - ((value - 1f) / 149f) * plotHeight
                 canvas.drawText(value.toString(), dp(10).toFloat(), y + dp(4).toFloat(), axisPaint)
                 canvas.drawLine(left, y, right, y, gridPaint)
             }
