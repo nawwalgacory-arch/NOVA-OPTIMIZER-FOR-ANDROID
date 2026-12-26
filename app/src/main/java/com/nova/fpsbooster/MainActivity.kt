@@ -15,6 +15,10 @@ import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
 import java.security.SecureRandom
+import java.util.Calendar
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 class MainActivity : Activity() {
     private val bg = Color.rgb(5, 10, 16)
@@ -149,11 +153,49 @@ class MainActivity : Activity() {
             addView(label("DEVELOPER ACCESS", 22f, cyan, true))
             addView(input)
             addView(button("UNLOCK DEVELOPER TOOLS") {
-                if (BuildConfig.DEV_EDITION && input.text.toString() == BuildConfig.DEV_ACCESS_KEY) {
-                    showKeyCenter()
-                } else Toast.makeText(this@MainActivity, "Developer key tidak valid.", Toast.LENGTH_SHORT).show()
+                val enteredKey = input.text.toString().trim()
+                when {
+                    BuildConfig.DEV_EDITION && enteredKey == BuildConfig.DEV_ACCESS_KEY -> showKeyCenter()
+                    BuildConfig.DEV_EDITION && enteredKey == BuildConfig.SUPPORT_ACCESS_KEY -> activateSupportAccess()
+                    else -> Toast.makeText(this@MainActivity, "Access key tidak valid.", Toast.LENGTH_SHORT).show()
+                }
             })
             addView(button("BACK") { showDashboard() })
+        }
+        setContentView(root)
+    }
+
+    private fun activateSupportAccess() {
+        val prefs = getSharedPreferences("nova_support_access", MODE_PRIVATE)
+        var expiresAt = prefs.getLong("expires_at", 0L)
+        if (expiresAt == 0L) {
+            val expiry = Calendar.getInstance().apply { add(Calendar.MONTH, 3) }
+            expiresAt = expiry.timeInMillis
+            prefs.edit()
+                .putLong("activated_at", System.currentTimeMillis())
+                .putLong("expires_at", expiresAt)
+                .apply()
+        }
+        if (System.currentTimeMillis() >= expiresAt) {
+            Toast.makeText(this, "Masa akses Support 3 bulan telah berakhir.", Toast.LENGTH_LONG).show()
+            showDashboard()
+            return
+        }
+        showSupportCenter(expiresAt)
+    }
+
+    private fun showSupportCenter(expiresAt: Long) {
+        val formatter = SimpleDateFormat("dd MMMM yyyy, HH:mm", Locale.getDefault())
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(24, 24, 24, 24)
+            setBackgroundColor(bg)
+            addView(label("NOVA • SUPPORT ACCESS", 22f, cyan, true))
+            addView(label("Status: ACTIVE", 16f, Color.GREEN, true))
+            addView(label("Akses Support berlaku 3 bulan sejak aktivasi pertama.", 14f))
+            addView(label("Berakhir: ${formatter.format(Date(expiresAt))}", 14f, cyan, true))
+            addView(label("Catatan: prototipe ini menyimpan masa aktif di perangkat. Validasi akun/server diperlukan untuk perlindungan produksi.", 12f, Color.LTGRAY))
+            addView(button("BACK TO DASHBOARD") { showDashboard() })
         }
         setContentView(root)
     }
