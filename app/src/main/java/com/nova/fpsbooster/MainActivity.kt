@@ -769,7 +769,7 @@ class MainActivity : Activity() {
                     AlertDialog.Builder(this)
                         .setTitle("LISENSI BERHASIL DIBUAT")
                         .setMessage("Tier: $selectedLicenseTier\nMasa aktif: " +
-                            if (selectedLicenseTier == "SUPPORT") "3 bulan kalender" else "$days hari" +
+                            (if (selectedLicenseTier == "SUPPORT") "3 bulan kalender" else "$days hari") +
                             "\nBatas perangkat: $deviceLimit\n\nSimpan key ini sekarang. Key lengkap hanya ditampilkan sekali:\n\n$key")
                         .setPositiveButton("SALIN KEY") { _, _ ->
                             val clipboard = getSystemService(CLIPBOARD_SERVICE) as ClipboardManager
