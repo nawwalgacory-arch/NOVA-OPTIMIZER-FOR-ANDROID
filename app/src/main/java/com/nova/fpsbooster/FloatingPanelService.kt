@@ -76,7 +76,11 @@ class FloatingPanelService : Service() {
 
     private fun updateBoostStatus(value: String) {
         // The check mark is reserved only for a successfully completed boost action.
-        boostStatusValue?.text = if (value == "SUDAH BOOST") "SUDAH BOOST  ✓" else value
+        boostStatusValue?.text = when (value) {
+            "SUDAH BOOST" -> "BOOST  ✓"
+            "BELUM BOOST" -> "BOOST"
+            else -> value
+        }
         boostStatusValue?.setTextColor(
             when (value) {
                 "SUDAH BOOST" -> Color.rgb(90, 235, 125)
