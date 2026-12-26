@@ -1,37 +1,45 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
+async function requireAdmin(req: Request) {
+  const authorization = req.headers.get("Authorization") ?? "";
+  const token = authorization.startsWith("Bearer ") ? authorization.slice(7) : "";
+  if (!token) return null;
+  const url = Deno.env.get("SUPABASE_URL");
+  const anonKey = Deno.env.get("SUPABASE_ANON_KEY");
+  const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+  if (!url || !anonKey || !serviceKey) return null;
+
+  const authClient = createClient(url, anonKey, {
+    auth: { persistSession: false },
+    global: { headers: { Authorization: `Bearer ${token}` } },
+  });
+  const { data: { user }, error: authError } = await authClient.auth.getUser();
+  if (authError || !user) return null;
+
+  const service = createClient(url, serviceKey, { auth: { persistSession: false } });
+  const { data: admin, error } = await service.from("nova_admins")
+    .select("user_id").eq("user_id", user.id).eq("active", true).maybeSingle();
+  if (error || !admin) return null;
+  return service;
+}
+
 Deno.serve(async (req) => {
   if (req.method !== "GET") return Response.json({ error: "method_not_allowed" }, { status: 405 });
-  const expected = Deno.env.get("NOVA_ADMIN_SECRET");
-  if (!expected || req.headers.get("x-nova-admin-secret") !== expected) {
-    return Response.json({ error: "unauthorized" }, { status: 401 });
-  }
-
   try {
-    const supabase = createClient(
-      Deno.env.get("SUPABASE_URL")!,
-      Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
-      { auth: { persistSession: false } },
-    );
+    const supabase = await requireAdmin(req);
+    if (!supabase) return Response.json({ error: "unauthorized" }, { status: 401 });
     const { data, error } = await supabase.from("licenses")
-      .select("id,key_hash,duration_days,device_limit,created_at,activated_at,expires_at,revoked_at,license_devices(install_id,activated_at,last_seen_at)")
-      .order("created_at", { ascending: false })
-      .limit(200);
+      .select("id,key_hash,access_tier,duration_days,duration_months,device_limit,created_at,activated_at,expires_at,revoked_at,license_devices(install_id,activated_at,last_seen_at)")
+      .order("created_at", { ascending: false }).limit(200);
     if (error) throw error;
-
     const now = Date.now();
     const licenses = (data ?? []).map((item) => ({
-      id: item.id,
-      keyHint: item.key_hash.slice(0, 8),
-      durationDays: item.duration_days,
-      deviceLimit: item.device_limit,
-      createdAt: item.created_at,
-      activatedAt: item.activated_at,
-      expiresAt: item.expires_at,
-      revokedAt: item.revoked_at,
-      deviceCount: item.license_devices?.length ?? 0,
-      status: item.revoked_at ? "revoked" :
-        !item.activated_at ? "unused" :
+      id: item.id, keyHint: item.key_hash.slice(0, 8), tier: item.access_tier,
+      durationDays: item.duration_days, durationMonths: item.duration_months,
+      deviceLimit: item.device_limit, createdAt: item.created_at,
+      activatedAt: item.activated_at, expiresAt: item.expires_at,
+      revokedAt: item.revoked_at, deviceCount: item.license_devices?.length ?? 0,
+      status: item.revoked_at ? "revoked" : !item.activated_at ? "unused" :
         new Date(item.expires_at).getTime() <= now ? "expired" : "active",
     }));
     return Response.json({ ok: true, licenses });
