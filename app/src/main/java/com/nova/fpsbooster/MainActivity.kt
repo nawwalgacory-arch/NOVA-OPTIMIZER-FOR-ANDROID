@@ -967,9 +967,9 @@ class MainActivity : Activity() {
             addView(label("NOVA DEVELOPER", 25f, Color.WHITE, true))
             addView(label("CONTROL CENTER  /  SECURE ACCESS", 11f, cyan, true))
             addView(label("LANGKAH 1 DARI 2  •  VERIFIKASI KUNCI DEVELOPER", 13f, Color.WHITE, true))
-            addView(label("Masukkan Developer access key dari server NOVA. Setelah lolos, kamu masih perlu masuk memakai akun admin yang sudah diberi izin.", 12f, Color.LTGRAY))
+            addView(label("Tahap 1: masukkan Developer access key. Tahap 2: masuk dengan email dan password akun Supabase yang sudah didaftarkan sebagai admin aktif.", 12f, Color.LTGRAY))
             addView(input)
-            addView(button("UNLOCK DEVELOPER SYSTEM") {
+            addView(button("VERIFY DEVELOPER KEY  →") {
                 val enteredKey = input.text.toString().trim()
                 if (enteredKey.isBlank()) {
                     Toast.makeText(this@MainActivity, "Masukkan Developer access key.", Toast.LENGTH_SHORT).show()
@@ -980,9 +980,12 @@ class MainActivity : Activity() {
                             developerUnlocked = true
                             showKeyCenter()
                         } else {
-                            val message = if (reason == "server_not_configured") "Server belum dikonfigurasi."
-                                else if (reason == "network_error") "Tidak dapat terhubung ke server."
-                                else "Developer access key tidak valid."
+                            val message = when (reason) {
+                                "server_not_configured" -> "Secret NOVA_DEVELOPER_ACCESS_KEY belum dipasang di Supabase Edge Functions."
+                                "network_error" -> "Tidak dapat terhubung ke server. Periksa internet dan URL Supabase."
+                                "server_error" -> "Fungsi verifikasi Developer mengalami kesalahan di server."
+                                else -> "Developer access key tidak cocok."
+                            }
                             Toast.makeText(this@MainActivity, message, Toast.LENGTH_LONG).show()
                         }
                     }
@@ -1103,7 +1106,7 @@ class MainActivity : Activity() {
             setBackgroundColor(bg)
             addView(label("NOVA KEY CENTER", 24f, Color.WHITE, true))
             addView(label("SECURE ADMIN LOGIN  /  STEP 02", 11f, cyan, true))
-            addView(label("Masuk dengan email dan password Supabase. Email harus sudah terdaftar sebagai admin aktif di tabel nova_admins.", 12f, Color.LTGRAY))
+            addView(label("Gunakan email dan password akun Supabase Auth. Akun juga harus terdaftar sebagai admin aktif di tabel nova_admins dan secret server harus lengkap.", 12f, Color.LTGRAY))
         }
         val email = EditText(this).apply {
             hint = "Email admin Supabase"
@@ -1144,8 +1147,9 @@ class MainActivity : Activity() {
                                 licenseClient.adminSignOut()
                                 val message = when (check.reason) {
                                     "unauthorized" -> "Akun benar, tetapi belum terdaftar sebagai admin aktif di nova_admins."
-                                    "server_not_configured" -> "Konfigurasi server belum lengkap."
+                                    "server_not_configured" -> "Secret SUPABASE_URL, SUPABASE_ANON_KEY, atau SUPABASE_SERVICE_ROLE_KEY belum lengkap di Edge Functions."
                                     "network_error" -> "Server admin tidak dapat dijangkau."
+                                    "admin_check_failed" -> "Pemeriksaan tabel nova_admins gagal. Pastikan migrasi admin sudah dijalankan."
                                     else -> "Pemeriksaan izin admin gagal: " + check.reason
                                 }
                                 Toast.makeText(this, message, Toast.LENGTH_LONG).show()
