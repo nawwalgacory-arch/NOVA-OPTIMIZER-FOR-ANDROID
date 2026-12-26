@@ -5,30 +5,42 @@ async function sha256(value: string): Promise<string> {
   return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, "0")).join("");
 }
 
+async function requireAdmin(req: Request) {
+  const authorization = req.headers.get("Authorization") ?? "";
+  const token = authorization.startsWith("Bearer ") ? authorization.slice(7) : "";
+  if (!token) return null;
+  const url = Deno.env.get("SUPABASE_URL");
+  const anonKey = Deno.env.get("SUPABASE_ANON_KEY");
+  const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+  if (!url || !anonKey || !serviceKey) return null;
+
+  const authClient = createClient(url, anonKey, {
+    auth: { persistSession: false },
+    global: { headers: { Authorization: `Bearer ${token}` } },
+  });
+  const { data: { user }, error: authError } = await authClient.auth.getUser();
+  if (authError || !user) return null;
+
+  const service = createClient(url, serviceKey, { auth: { persistSession: false } });
+  const { data: admin, error } = await service.from("nova_admins")
+    .select("user_id").eq("user_id", user.id).eq("active", true).maybeSingle();
+  if (error || !admin) return null;
+  return service;
+}
+
 Deno.serve(async (req) => {
   if (req.method !== "POST") return Response.json({ error: "method_not_allowed" }, { status: 405 });
-  const expected = Deno.env.get("NOVA_ADMIN_SECRET");
-  if (!expected || req.headers.get("x-nova-admin-secret") !== expected) {
-    return Response.json({ error: "unauthorized" }, { status: 401 });
-  }
-
   try {
+    const supabase = await requireAdmin(req);
+    if (!supabase) return Response.json({ error: "unauthorized" }, { status: 401 });
     const { licenseKey } = await req.json();
     if (typeof licenseKey !== "string" || licenseKey.length < 8 || licenseKey.length > 128) {
       return Response.json({ error: "invalid_request" }, { status: 400 });
     }
-
-    const supabase = createClient(
-      Deno.env.get("SUPABASE_URL")!,
-      Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
-      { auth: { persistSession: false } },
-    );
     const { data, error } = await supabase.from("licenses")
       .update({ revoked_at: new Date().toISOString() })
-      .eq("key_hash", await sha256(licenseKey))
-      .is("revoked_at", null)
-      .select("id")
-      .maybeSingle();
+      .eq("key_hash", await sha256(licenseKey)).is("revoked_at", null)
+      .select("id").maybeSingle();
     if (error) throw error;
     if (!data) return Response.json({ ok: false, reason: "not_found_or_already_revoked" }, { status: 404 });
     return Response.json({ ok: true });
