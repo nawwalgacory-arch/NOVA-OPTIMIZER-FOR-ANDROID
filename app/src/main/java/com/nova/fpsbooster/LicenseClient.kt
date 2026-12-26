@@ -1,0 +1,159 @@
+package com.nova.fpsbooster
+
+import android.content.Context
+import android.security.keystore.KeyGenParameterSpec
+import android.security.keystore.KeyProperties
+import android.util.Base64
+import org.json.JSONObject
+import java.net.HttpURLConnection
+import java.net.URL
+import java.security.KeyStore
+import java.util.UUID
+import javax.crypto.Cipher
+import javax.crypto.KeyGenerator
+import javax.crypto.SecretKey
+import javax.crypto.spec.GCMParameterSpec
+
+/**
+ * Server-authoritative USER/SUPPORT license client.
+ * No access is granted from local expiry timestamps; server response is authoritative.
+ */
+class LicenseClient(private val context: Context) {
+    data class Result(
+        val ok: Boolean,
+        val reason: String = "",
+        val tier: String = "",
+        val expiresAt: String = ""
+    )
+
+    companion object {
+        private const val PREFS = "nova_license_session"
+        private const val KEY_ALIAS = "nova_license_keystore_v1"
+        private const val KEY_CIPHER = "license_key_cipher"
+        private const val KEY_IV = "license_key_iv"
+        private const val INSTALL_ID = "install_id"
+    }
+
+    private val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+
+    private fun installId(): String {
+        val existing = prefs.getString(INSTALL_ID, null)
+        if (!existing.isNullOrBlank()) return existing
+        return UUID.randomUUID().toString().also {
+            prefs.edit().putString(INSTALL_ID, it).apply()
+        }
+    }
+
+    private fun secretKey(): SecretKey {
+        val store = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
+        val existing = store.getKey(KEY_ALIAS, null) as? SecretKey
+        if (existing != null) return existing
+        val generator = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore")
+        generator.init(
+            KeyGenParameterSpec.Builder(
+                KEY_ALIAS,
+                KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT
+            ).setBlockModes(KeyProperties.BLOCK_MODE_GCM)
+                .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
+                .setRandomizedEncryptionRequired(true)
+                .build()
+        )
+        return generator.generateKey()
+    }
+
+    private fun saveKey(key: String) {
+        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+        cipher.init(Cipher.ENCRYPT_MODE, secretKey())
+        val encrypted = cipher.doFinal(key.trim().toByteArray(Charsets.UTF_8))
+        prefs.edit()
+            .putString(KEY_CIPHER, Base64.encodeToString(encrypted, Base64.NO_WRAP))
+            .putString(KEY_IV, Base64.encodeToString(cipher.iv, Base64.NO_WRAP))
+            .apply()
+    }
+
+    private fun readKey(): String? = try {
+        val encrypted = prefs.getString(KEY_CIPHER, null) ?: return null
+        val iv = prefs.getString(KEY_IV, null) ?: return null
+        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+        cipher.init(
+            Cipher.DECRYPT_MODE,
+            secretKey(),
+            GCMParameterSpec(128, Base64.decode(iv, Base64.NO_WRAP))
+        )
+        String(cipher.doFinal(Base64.decode(encrypted, Base64.NO_WRAP)), Charsets.UTF_8)
+    } catch (_: Exception) {
+        clear()
+        null
+    }
+
+    fun clear() {
+        prefs.edit().remove(KEY_CIPHER).remove(KEY_IV)
+            .remove("tier").remove("expires_at").apply()
+    }
+
+    fun activeTier(): String = prefs.getString("tier", "") ?: ""
+
+    fun activate(licenseKey: String, callback: (Result) -> Unit) {
+        request("activate-license", licenseKey, callback, saveOnSuccess = true)
+    }
+
+    fun revalidate(callback: (Result) -> Unit) {
+        val key = readKey()
+        if (key.isNullOrBlank()) {
+            callback(Result(false, "not_activated"))
+            return
+        }
+        request("check-license", key, callback, saveOnSuccess = false)
+    }
+
+    private fun request(
+        endpoint: String,
+        licenseKey: String,
+        callback: (Result) -> Unit,
+        saveOnSuccess: Boolean
+    ) {
+        Thread {
+            val result = try {
+                val baseUrl = BuildConfig.SUPABASE_URL.trim().trimEnd('/')
+                val anonKey = BuildConfig.SUPABASE_ANON_KEY.trim()
+                require(baseUrl.startsWith("https://") && anonKey.isNotBlank()) {
+                    "server_not_configured"
+                }
+                val connection = (URL("$baseUrl/functions/v1/$endpoint").openConnection() as HttpURLConnection).apply {
+                    requestMethod = "POST"
+                    connectTimeout = 12000
+                    readTimeout = 12000
+                    doOutput = true
+                    setRequestProperty("Content-Type", "application/json")
+                    setRequestProperty("apikey", anonKey)
+                    setRequestProperty("Authorization", "Bearer $anonKey")
+                }
+                val body = JSONObject()
+                    .put("licenseKey", licenseKey.trim())
+                    .put("installId", installId())
+                    .toString()
+                connection.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
+                val code = connection.responseCode
+                val stream = if (code in 200..299) connection.inputStream else connection.errorStream
+                val response = stream?.bufferedReader()?.use { it.readText() }.orEmpty()
+                connection.disconnect()
+                val json = JSONObject(response)
+                val ok = code in 200..299 && json.optBoolean("ok", false)
+                if (ok) {
+                    val tier = json.optString("tier", "USER")
+                    val expiry = json.optString("expires_at", "")
+                    if (saveOnSuccess) saveKey(licenseKey)
+                    prefs.edit().putString("tier", tier).putString("expires_at", expiry).apply()
+                    Result(true, tier = tier, expiresAt = expiry)
+                } else {
+                    val reason = json.optString("reason", "server_rejected")
+                    if (reason in setOf("expired", "revoked", "not_activated_on_device", "invalid_key")) clear()
+                    Result(false, reason)
+                }
+            } catch (e: Exception) {
+                Result(false, if (e.message == "server_not_configured") "server_not_configured" else "network_error")
+            }
+            android.os.Handler(context.mainLooper).post { callback(result) }
+        }.start()
+    }
+}
