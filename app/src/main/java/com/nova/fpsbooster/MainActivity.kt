@@ -1142,56 +1142,34 @@ class MainActivity : Activity() {
     }
 
     private fun showDeveloper() {
-        // Always require a fresh key check when entering the special-access gate.
         developerUnlocked = false
         licenseClient.adminSignOut()
         if (!BuildConfig.DEV_EDITION) {
             showDashboard()
             return
         }
-        val input = EditText(this).apply {
-            hint = "Developer access key"
-            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
-            setSingleLine(true)
-            setTextColor(Color.WHITE)
-            setHintTextColor(Color.GRAY)
-        }
+
+        // DEV edition does not require a USER/SUPPORT license or a separate
+        // developer access key to open the developer area. Sensitive license
+        // administration remains protected by Supabase Auth + server-side
+        // active-admin authorization inside Key Center.
+        developerUnlocked = true
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(24), dp(24), dp(24), dp(24))
             setBackgroundColor(bg)
             addView(label("NOVA DEVELOPER", 25f, Color.WHITE, true))
-            addView(label("CONTROL CENTER  /  SECURE ACCESS", 11f, cyan, true))
-            addView(label("LANGKAH 1 DARI 2  •  VERIFIKASI KUNCI DEVELOPER", 13f, Color.WHITE, true))
-            addView(label("Tahap 1: masukkan Developer access key. Tahap 2: masuk dengan email dan password akun Supabase yang sudah didaftarkan sebagai admin aktif.", 12f, Color.LTGRAY))
-            addView(input)
-            addView(button("VERIFY DEVELOPER KEY  →") {
-                val enteredKey = input.text.toString().trim()
-                if (enteredKey.isBlank()) {
-                    Toast.makeText(this@MainActivity, "Masukkan Developer access key.", Toast.LENGTH_SHORT).show()
-                } else {
-                    Toast.makeText(this@MainActivity, "Memverifikasi Developer access ke server…", Toast.LENGTH_SHORT).show()
-                    licenseClient.verifyDeveloper(enteredKey) { valid, reason ->
-                        if (valid && BuildConfig.DEV_EDITION) {
-                            developerUnlocked = true
-                            showKeyCenter()
-                        } else {
-                            val message = when (reason) {
-                                "server_not_configured" -> "Secret NOVA_DEVELOPER_ACCESS_KEY belum dipasang di Supabase Edge Functions."
-                                "network_error" -> "Tidak dapat terhubung ke server. Periksa internet dan URL Supabase."
-                                "server_error" -> "Fungsi verifikasi Developer mengalami kesalahan di server."
-                                else -> "Developer access key tidak cocok."
-                            }
-                            Toast.makeText(this@MainActivity, message, Toast.LENGTH_LONG).show()
-                        }
-                    }
-                }
-            })
+            addView(label("DEV EDITION  /  DEVELOPER TOOLS", 11f, cyan, true))
+            addView(label("Akses DEV tidak memerlukan License Key. Untuk membuat, melihat, atau mencabut lisensi, masuk menggunakan akun admin Supabase yang terdaftar dan aktif di server.", 13f, Color.LTGRAY))
+            addView(button("OPEN DEVELOPER KEY CENTER  →") { showKeyCenter() })
             addView(button("SUPPORT LICENSE LOGIN") {
                 developerUnlocked = false
                 showLicenseActivation("SUPPORT")
             })
-            addView(button("BACK") { showDashboard() })
+            addView(button("BACK TO DASHBOARD") {
+                developerUnlocked = false
+                showDashboard()
+            })
         }
         setContentView(root)
     }
