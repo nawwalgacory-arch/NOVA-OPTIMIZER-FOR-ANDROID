@@ -898,7 +898,7 @@ class MainActivity : Activity() {
     }
 
     private fun showCleanerPage() {
-        val body = createSectionPage("NOVA CLEANER", "Pindai dan bersihkan cache milik NOVA dengan aman.")
+        val body = createSectionPage("NOVA CLEANER", "Pembersihan cache NOVA dan cache aplikasi melalui layanan Android.")
         fun cacheBytes(): Long = try {
             fun sizeOf(file: java.io.File): Long {
                 if (!file.exists()) return 0L
@@ -913,19 +913,63 @@ class MainActivity : Activity() {
             else -> "$bytes B"
         }
         val resultCard = premiumCard()
-        val resultValue = label(readableSize(cacheBytes()), 30f, cyan, true)
-        resultCard.addView(label("CACHE NOVA YANG DAPAT DIBERSIHKAN", 12f, Color.WHITE, true))
+        val resultValue = label(readableSize(cacheBytes()), 27f, cyan, true)
+        resultCard.addView(label("CACHE INTERNAL NOVA", 12f, Color.WHITE, true))
         resultCard.addView(resultValue)
-        resultCard.addView(label("Pembersihan ini hanya menghapus cache internal NOVA. Data game, akun, foto, video, dan file pribadi tidak disentuh.", 11f, Color.LTGRAY))
-        body.addView(resultCard, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(12) })
-        body.addView(button("SCAN AGAIN") {
-            resultValue.text = readableSize(cacheBytes())
-            Toast.makeText(this, "Pemindaian cache NOVA selesai.", Toast.LENGTH_SHORT).show()
-        })
-        body.addView(button("CLEAN NOVA CACHE") {
+        resultCard.addView(label("Pembersihan ini hanya menyentuh file sementara milik NOVA.", 11f, Color.LTGRAY))
+        body.addView(resultCard, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(10) })
+
+        val shizukuReady = shizukuIsOn()
+        val shizukuCard = premiumCard()
+        shizukuCard.addView(label("SYSTEM CACHE CLEANER", 17f, Color.WHITE, true))
+        shizukuCard.addView(label(
+            if (shizukuReady) "SHIZUKU AKTIF • SIAP MEMBERSIHKAN CACHE APLIKASI" else shizukuStatusText(),
+            13f, if (shizukuReady) Color.rgb(90, 235, 125) else 0xFFFFB74D.toInt(), true
+        ))
+        shizukuCard.addView(label("Dengan persetujuan Shizuku, NOVA meminta Android menjalankan Package Manager untuk memangkas cache aplikasi yang aman dihapus hingga target ruang kosong 512 MB. Android menentukan cache yang boleh dibuang. Data aplikasi, akun, foto, video, dan dokumen tidak diperintahkan untuk dihapus.", 11f, Color.LTGRAY))
+        body.addView(shizukuCard, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(10) })
+
+        body.addView(button(if (shizukuReady) "SHIZUKU SUDAH AKTIF" else "AKTIFKAN / IZINKAN SHIZUKU") {
+            openShizukuAccess()
+        }.apply { isEnabled = !shizukuReady })
+        body.addView(button("BERSIHKAN CACHE SISTEM (SHIZUKU)") {
+            if (!shizukuIsOn()) {
+                Toast.makeText(this, "Aktifkan layanan Shizuku dan berikan izin NOVA terlebih dahulu.", Toast.LENGTH_LONG).show()
+            } else {
+                AlertDialog.Builder(this)
+                    .setTitle("BERSIHKAN CACHE APLIKASI?")
+                    .setMessage("Android akan memangkas cache aplikasi yang dianggap aman hingga target ruang kosong 512 MB. Data game, akun, foto, video, dan dokumen tidak akan dihapus. Aplikasi mungkin memuat ulang data sementara setelah cache dibuang.")
+                    .setNegativeButton("BATAL", null)
+                    .setPositiveButton("LANJUTKAN") { _, _ ->
+                        Toast.makeText(this, "NOVA sedang meminta Android membersihkan cache…", Toast.LENGTH_SHORT).show()
+                        Thread {
+                            val output = readDashboardShell("echo NOVA_BEFORE; df -k /data; pm trim-caches 512M; echo NOVA_TRIM_EXIT:$?; echo NOVA_AFTER; df -k /data")
+                            val exitCode = output?.let { Regex("NOVA_TRIM_EXIT:(\\d+)").find(it)?.groupValues?.getOrNull(1)?.toIntOrNull() }
+                            fun availableKb(marker: String): Long? {
+                                val section = output?.substringAfter(marker, "") ?: return null
+                                return section.lineSequence().map { it.trim().split(Regex("\\s+")) }
+                                    .firstNotNullOfOrNull { parts ->
+                                        if (parts.lastOrNull() == "/data") parts.getOrNull(3)?.toLongOrNull() else null
+                                    }
+                            }
+                            val before = availableKb("NOVA_BEFORE")
+                            val after = availableKb("NOVA_AFTER")
+                            val freed = if (before != null && after != null) ((after - before).coerceAtLeast(0L) * 1024L) else 0L
+                            runOnUiThread {
+                                if (exitCode == 0) {
+                                    Toast.makeText(this, "Pembersihan Android selesai. Ruang kosong bertambah " + readableSize(freed) + ".", Toast.LENGTH_LONG).show()
+                                } else {
+                                    Toast.makeText(this, "Pembersihan gagal atau tidak didukung perangkat. Periksa status Shizuku.", Toast.LENGTH_LONG).show()
+                                }
+                            }
+                        }.start()
+                    }.show()
+            }
+        }.apply { isEnabled = shizukuReady })
+        body.addView(button("BERSIHKAN CACHE NOVA") {
             AlertDialog.Builder(this)
                 .setTitle("BERSIHKAN CACHE NOVA?")
-                .setMessage("Hanya cache sementara milik NOVA yang akan dihapus. Data game dan file pribadi tidak akan disentuh.")
+                .setMessage("Hanya cache sementara milik NOVA yang akan dihapus.")
                 .setNegativeButton("BATAL", null)
                 .setPositiveButton("BERSIHKAN") { _, _ ->
                     val before = cacheBytes()
@@ -935,8 +979,8 @@ class MainActivity : Activity() {
                     Toast.makeText(this, "Cache NOVA dibersihkan (" + readableSize(deleted) + ").", Toast.LENGTH_LONG).show()
                 }.show()
         })
-        body.addView(label("BATASAN ANDROID", 11f, cyan, true))
-        body.addView(label("Aplikasi biasa tidak dapat menghapus cache aplikasi lain atau file sistem secara diam-diam. NOVA hanya membersihkan data sementara yang memang dimilikinya.", 11f, Color.LTGRAY))
+        body.addView(label("CATATAN", 11f, cyan, true))
+        body.addView(label("Jika Shizuku tidak tersedia, pembersihan sistem tidak dijalankan dan NOVA tetap menyediakan pembersihan cache internal. Hasil ruang kosong diukur dari partisi /data; angka dapat 0 MB bila Android tidak menemukan cache yang aman untuk dibuang.", 11f, Color.LTGRAY))
     }
 
     private fun showBatteryPage() {
