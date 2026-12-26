@@ -42,7 +42,6 @@ class FloatingPanelService : Service() {
 
     override fun onCreate() {
         super.onCreate()
-        targetPackage = intent?.getStringExtra(EXTRA_TARGET_PACKAGE)
         val channelId = "nova_floating_panel"
         if (Build.VERSION.SDK_INT >= 26) {
             (getSystemService(NOTIFICATION_SERVICE) as NotificationManager).createNotificationChannel(
