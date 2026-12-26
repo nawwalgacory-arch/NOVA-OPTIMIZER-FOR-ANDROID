@@ -574,18 +574,23 @@ class MainActivity : Activity() {
             textAlignment = View.TEXT_ALIGNMENT_CENTER
         })
         nav.addView(label("GAMING CENTER", 9f, Color.GRAY, true))
-        addNavButton(nav, "⌂  HOME") { showDashboard() }
-        addNavButton(nav, "▦  MY GAMES") { showGameLibrary() }
-        addNavButton(nav, "▣  BATTERY") { showBatteryPage() }
-        addNavButton(nav, "▥  FPS MONITOR") { showMonitorPage() }
-        addNavButton(nav, "⚡  OPTIMIZE") { showOptimizerPage() }
-        addNavButton(nav, "▧  GRAPHICS") { showGraphicsLab() }
-        addNavButton(nav, "◆  ADVANCED OPTIMIZE") { showSupportOptimizer() }
-        addNavButton(nav, "🧹  NOVA CLEANER") { showCleanerPage() }
-        addNavButton(nav, "⚙  SETTINGS") { showSettingsPage() }
-        // Menu Developer/Key Center disembunyikan karena sistem key dihapus.
-        nav.addView(View(this), LinearLayout.LayoutParams(1, 0, 1f))
-        nav.addView(label("FULL ACCESS", 9f, cyan, true).apply { gravity = Gravity.CENTER })
+        val navItems = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        addNavButton(navItems, "🏠  HOME") { showDashboard() }
+        addNavButton(navItems, "🎮  MY GAMES") { showGameLibrary() }
+        addNavButton(navItems, "🔋  BATTERY") { showBatteryPage() }
+        addNavButton(navItems, "📊  FPS MONITOR") { showMonitorPage() }
+        addNavButton(navItems, "⚡  OPTIMIZE") { showOptimizerPage() }
+        addNavButton(navItems, "🎨  GRAPHICS") { showGraphicsLab() }
+        addNavButton(navItems, "🚀  ADVANCED OPTIMIZE") { showSupportOptimizer() }
+        addNavButton(navItems, "🧹  NOVA CLEANER") { showCleanerPage() }
+        addNavButton(navItems, "⚙️  SETTINGS") { showSettingsPage() }
+        val navScroll = ScrollView(this).apply {
+            isFillViewport = false
+            overScrollMode = View.OVER_SCROLL_IF_CONTENT_SCROLLS
+            addView(navItems)
+        }
+        nav.addView(navScroll, LinearLayout.LayoutParams(-1, 0, 1f))
+        nav.addView(label("FULL ACCESS", 9f, cyan, true).apply { gravity = Gravity.CENTER }) 
         root.addView(nav, LinearLayout.LayoutParams(dp(184), LinearLayout.LayoutParams.MATCH_PARENT))
 
         val main = LinearLayout(this).apply {
@@ -744,16 +749,18 @@ class MainActivity : Activity() {
         val nav = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(8), dp(12), dp(8), dp(12)); background = GradientDrawable().apply { setColor(Color.rgb(5, 12, 22)); cornerRadius = dp(16).toFloat(); setStroke(dp(1), Color.rgb(20, 67, 105)) } }
         nav.addView(label("N", 38f, cyan, true).apply { gravity = Gravity.CENTER })
         nav.addView(label("NOVA\\nFPS BOOSTER", 13f, Color.WHITE, true).apply { gravity = Gravity.CENTER; textAlignment = View.TEXT_ALIGNMENT_CENTER })
-        addNavButton(nav, "⌂  HOME") { showDashboard() }
-        addNavButton(nav, "▦  MY GAMES") { showGameLibrary() }
-        addNavButton(nav, "▣  BATTERY") { showBatteryPage() }
-        addNavButton(nav, "▥  FPS MONITOR") { showMonitorPage() }
-        addNavButton(nav, "⚡  OPTIMIZE") { showOptimizerPage() }
-        addNavButton(nav, "▧  GRAPHICS") { showGraphicsLab() }
-        addNavButton(nav, "◆  ADVANCED OPTIMIZE") { showSupportOptimizer() }
-        addNavButton(nav, "⚙  SETTINGS") { showSettingsPage() }
-        // Menu Developer/Key Center disembunyikan karena sistem key dihapus.
-        nav.addView(View(this), LinearLayout.LayoutParams(1, 0, 1f))
+        val navItems = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        addNavButton(navItems, "🏠  HOME") { showDashboard() }
+        addNavButton(navItems, "🎮  MY GAMES") { showGameLibrary() }
+        addNavButton(navItems, "🔋  BATTERY") { showBatteryPage() }
+        addNavButton(navItems, "📊  FPS MONITOR") { showMonitorPage() }
+        addNavButton(navItems, "⚡  OPTIMIZE") { showOptimizerPage() }
+        addNavButton(navItems, "🎨  GRAPHICS") { showGraphicsLab() }
+        addNavButton(navItems, "🚀  ADVANCED OPTIMIZE") { showSupportOptimizer() }
+        addNavButton(navItems, "🧹  NOVA CLEANER") { showCleanerPage() }
+        addNavButton(navItems, "⚙️  SETTINGS") { showSettingsPage() }
+        val navScroll = ScrollView(this).apply { overScrollMode = View.OVER_SCROLL_IF_CONTENT_SCROLLS; addView(navItems) }
+        nav.addView(navScroll, LinearLayout.LayoutParams(-1, 0, 1f))
         root.addView(nav, LinearLayout.LayoutParams(dp(190), -1))
         val body = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(18), dp(12), dp(12), dp(12)); addView(label(title, 25f, Color.WHITE, true)); addView(label(subtitle, 12f, Color.LTGRAY)); addView(View(this@MainActivity).apply { setBackgroundColor(Color.rgb(18, 75, 116)) }, LinearLayout.LayoutParams(-1, dp(1)).apply { topMargin = dp(8); bottomMargin = dp(12) }) }
         root.addView(body, LinearLayout.LayoutParams(0, -1, 1f)); setContentView(root); return body
@@ -1386,7 +1393,7 @@ class MainActivity : Activity() {
     }
 
     private fun showSupportOptimizer() {
-        verifySupportAccess { renderSupportOptimizer() }
+        renderSupportOptimizer()
     }
 
     private fun renderSupportOptimizer() {
@@ -1422,15 +1429,29 @@ class MainActivity : Activity() {
                 })
             }, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(10) })
         }
+        content.addView(button("APPLY PROFILE & START GAME") {
+            if (selectedPackage == null) {
+                Toast.makeText(this, "Pilih game terlebih dahulu.", Toast.LENGTH_LONG).show()
+                showGameLibrary()
+            } else {
+                val modeNote = when (selected) {
+                    "PERFORMANCE" -> "Profil PERFORMANCE dipilih. Gunakan mode performa bawaan perangkat jika tersedia."
+                    "EXTREME" -> "Profil EXTREME dipilih. Periksa suhu perangkat sebelum bermain."
+                    else -> "Profil SMART dipilih untuk keseimbangan performa dan suhu."
+                }
+                Toast.makeText(this, modeNote, Toast.LENGTH_LONG).show()
+                performOptimizeAndLaunch()
+            }
+        })
         content.addView(label("SYSTEM LIMITATION", 11f, cyan, true))
-        content.addView(label("NOVA tidak meng-overclock CPU/GPU, memaksa FPS, atau menutup proses sistem secara diam-diam. Hasil bergantung pada izin, versi Android, dan dukungan perangkat.", 12f, Color.LTGRAY))
+        content.addView(label("Profil ini menyimpan preferensi dan menjalankan pemeriksaan RAM, suhu, serta mode hemat daya sebelum membuka game. Android tidak mengizinkan NOVA meng-overclock CPU/GPU atau memaksa perubahan proses game.", 12f, Color.LTGRAY))
         content.addView(button("BACK TO DASHBOARD") { showDashboard() })
         body.addView(ScrollView(this).apply { isFillViewport = true; addView(content) },
             LinearLayout.LayoutParams(-1, 0, 1f))
     }
 
     private fun showGraphicsLab() {
-        verifySupportAccess { renderGraphicsLab() }
+        renderGraphicsLab()
     }
 
     private fun renderGraphicsLab() {
