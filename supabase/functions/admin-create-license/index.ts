@@ -20,8 +20,12 @@ Deno.serve(async (req) => {
   }
 
   try {
-    const { durationDays, deviceLimit = 1 } = await req.json();
-    if (!Number.isInteger(durationDays) || durationDays < 1 || durationDays > 3650 ||
+    const { tier = "USER", durationDays, durationMonths, deviceLimit = 1 } = await req.json();
+    const validTier = tier === "USER" || tier === "SUPPORT";
+    const validDuration = tier === "SUPPORT"
+      ? durationMonths === 3 && durationDays === undefined
+      : Number.isInteger(durationDays) && durationDays >= 1 && durationDays <= 3650 && durationMonths === undefined;
+    if (!validTier || !validDuration ||
         !Number.isInteger(deviceLimit) || deviceLimit < 1 || deviceLimit > 100) {
       return Response.json({ error: "invalid_parameters" }, { status: 400 });
     }
@@ -32,13 +36,16 @@ Deno.serve(async (req) => {
     const licenseKey = randomKey();
     const { error } = await supabase.from("licenses").insert({
       key_hash: await sha256(licenseKey),
-      duration_days: durationDays,
+      access_tier: tier,
+      duration_days: tier === "USER" ? durationDays : 90,
+      duration_months: tier === "SUPPORT" ? 3 : null,
       device_limit: deviceLimit,
     });
     if (error) throw error;
 
-    // The plaintext key is returned once only; the database stores only its hash.
-    return Response.json({ ok: true, licenseKey, durationDays, deviceLimit }, { status: 201 });
+    return Response.json({ ok: true, licenseKey, tier,
+      duration: tier === "SUPPORT" ? "3 calendar months" : durationDays + " days",
+      deviceLimit }, { status: 201 });
   } catch (_error) {
     return Response.json({ error: "server_error" }, { status: 500 });
   }
