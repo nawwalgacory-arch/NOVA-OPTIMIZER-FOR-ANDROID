@@ -73,6 +73,21 @@ class MainActivity : Activity() {
         window.navigationBarColor = bg
         window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_FULLSCREEN or
             View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
+
+        // Keep landscape controls clear of display cutouts on Android 15+.
+        // System bars remain immersive; only the physical cutout safe area is applied.
+        window.decorView.setOnApplyWindowInsetsListener { view, insets ->
+            val cutout = insets.displayCutout
+            view.setPadding(
+                cutout?.safeInsetLeft ?: 0,
+                cutout?.safeInsetTop ?: 0,
+                cutout?.safeInsetRight ?: 0,
+                cutout?.safeInsetBottom ?: 0
+            )
+            insets
+        }
+        window.decorView.requestApplyInsets()
+
         licenseClient = LicenseClient(this)
         if (BuildConfig.DEV_EDITION) showDashboard() else showLicenseActivation("USER")
     }
