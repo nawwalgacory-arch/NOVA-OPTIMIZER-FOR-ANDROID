@@ -903,7 +903,7 @@ class MainActivity : Activity() {
         fun readableSize(bytes: Long): String = when {
             bytes >= 1024L * 1024L -> String.format(Locale.ROOT, "%.1f MB", bytes / (1024f * 1024f))
             bytes >= 1024L -> String.format(Locale.ROOT, "%.1f KB", bytes / 1024f)
-            else -> "\$bytes B"
+            else -> "$bytes B"
         }
         val resultCard = premiumCard()
         val resultValue = label(readableSize(cacheBytes()), 30f, cyan, true)
@@ -922,19 +922,16 @@ class MainActivity : Activity() {
                 .setNegativeButton("BATAL", null)
                 .setPositiveButton("BERSIHKAN") { _, _ ->
                     val before = cacheBytes()
-                    val deleted = try {
-                        cacheDir.listFiles()?.sumOf { file ->
-                            val bytes = if (file.isFile) file.length() else 0L
-                            if (file.deleteRecursively()) bytes else 0L
-                        } ?: 0L
-                    } catch (_: Exception) { 0L }
+                    try { cacheDir.listFiles()?.forEach { it.deleteRecursively() } } catch (_: Exception) { }
+                    val deleted = (before - cacheBytes()).coerceAtLeast(0L)
                     resultValue.text = readableSize(cacheBytes())
-                    Toast.makeText(this, "Cache NOVA dibersihkan (\${readableSize(maxOf(before, deleted))}).", Toast.LENGTH_LONG).show()
+                    Toast.makeText(this, "Cache NOVA dibersihkan (" + readableSize(deleted) + ").", Toast.LENGTH_LONG).show()
                 }.show()
         })
         body.addView(label("BATASAN ANDROID", 11f, cyan, true))
         body.addView(label("Aplikasi biasa tidak dapat menghapus cache aplikasi lain atau file sistem secara diam-diam. NOVA hanya membersihkan data sementara yang memang dimilikinya.", 11f, Color.LTGRAY))
     }
+
     private fun showBatteryPage() {
         val body = createSectionPage("Battery", "Status baterai, pengisian daya, dan suhu perangkat.")
         val battery = registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
