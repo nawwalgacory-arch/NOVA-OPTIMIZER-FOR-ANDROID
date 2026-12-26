@@ -943,7 +943,7 @@ class MainActivity : Activity() {
                     .setPositiveButton("LANJUTKAN") { _, _ ->
                         Toast.makeText(this, "NOVA sedang meminta Android membersihkan cache…", Toast.LENGTH_SHORT).show()
                         Thread {
-                            val output = readDashboardShell("echo NOVA_BEFORE; df -k /data; pm trim-caches 512M; echo NOVA_TRIM_EXIT:$?; echo NOVA_AFTER; df -k /data")
+                            val output = readDashboardShell("echo NOVA_BEFORE; df -k /data; pm trim-caches 512M; echo NOVA_TRIM_EXIT:\$?; echo NOVA_AFTER; df -k /data")
                             val exitCode = output?.let { Regex("NOVA_TRIM_EXIT:(\\d+)").find(it)?.groupValues?.getOrNull(1)?.toIntOrNull() }
                             fun availableKb(marker: String): Long? {
                                 val section = output?.substringAfter(marker, "") ?: return null
