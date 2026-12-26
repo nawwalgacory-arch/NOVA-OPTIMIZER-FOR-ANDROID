@@ -5,41 +5,39 @@ Android-first gaming utility with a landscape black/cyan dashboard.
 ## Editions and access tiers
 
 ### USER / BASIC APK
-- Standard booster dashboard.
-- Game/app selection and launch.
+- Standard booster dashboard, game/app selection, and launch.
 - No Advanced Optimizer, Graphics Unlock Center, Developer System, or Key Center.
 - USER flavor has no Developer or Support access keys configured.
 
 ### DEV APK
-- Includes the Developer access gate.
 - `DEVELOPER_NOVA_BOOSTER` opens the Developer License Key Center prototype.
-- `SUPPORT_NOVA_BOOSTER` opens only the Support Booster area: Advanced Optimizer and Graphics Unlock Center.
-- Support access must not inherit Developer authorization and cannot open Key Center.
-- Developer key session is reset whenever the special-access gate is opened.
+- `SUPPORT_NOVA_BOOSTER` opens only Advanced Optimizer and Graphics Unlock Center.
+- Support cannot inherit Developer authorization or open Key Center.
+- Developer authorization resets whenever the special-access gate is opened.
 
 ## Support Booster prototype
 - Advanced Optimizer profiles: SMART, PERFORMANCE, EXTREME.
 - Graphics presets: STANDARD, VIVID, HD, ULTRA.
-- Profile selections are stored locally on the device.
-- The three-month Support expiry currently uses local app storage and is not account-bound or tamper-resistant. A server-side license service is required for production.
+- Selections and three-month expiry currently use local storage; expiry is not account-bound or tamper-resistant.
 
 ## Current app behavior
-- Game library detects apps marked by Android as games. If Android reports no games, it displays launchable apps as a fallback.
-- Selected app launch action.
-- Dashboard reads available/total system RAM and battery temperature from Android when available (snapshot on dashboard open; refresh button reloads them).
+- Game library detects Android apps marked as games; if none are reported, it falls back to launchable apps.
+- Dashboard reads system RAM and battery temperature when available.
 - FPS and CPU/GPU live measurements are not fabricated; they remain unavailable unless supported by a device-specific API.
 
 ## DNS Tuner and Smart Booster
-- DNS Tuner works without creating a VPN connection. It copies a selected Private DNS hostname (Cloudflare, Google, or Quad9) and opens Android network settings; the user must manually choose Private DNS provider hostname and save it. Exact settings labels and paths vary by device manufacturer.
-- The DNS response test performs a hostname lookup using the device's currently active resolver. It is not a Wi-Fi throughput test and does not guarantee lower latency or faster downloads.
+- DNS Tuner works without a VPN. It copies a Private DNS hostname (Cloudflare, Google, or Quad9) and opens Android network settings; the user must manually select the provider hostname and save it.
+- DNS testing performs a hostname lookup using the current system resolver. It is not a Wi-Fi throughput test and does not guarantee faster internet.
 - Smart Booster checks Android-reported memory, power-saver, battery-temperature, and thermal information where available, then launches the selected game. It does not change CPU/GPU clocks or guarantee higher FPS.
-- DNS Tuner and Smart Booster are part of the shared dashboard in USER and DEV editions. The Support access tier also receives them with the standard dashboard.
+- DNS Tuner and Smart Booster are shared by USER and DEV editions.
 
-## Important Android limitations
-A normal third-party Android app cannot universally force GPU clocks, unlock a game's FPS cap, change another app's rendering pipeline, or safely terminate arbitrary background processes. Actual performance changes depend on device-maker APIs, Android version, game support, and user-granted privileges. The current Optimize action launches the selected app; it does not claim to increase FPS.
+## Android limitations
+A normal third-party Android app cannot universally force GPU clocks, unlock a game's FPS cap, change another app's rendering pipeline, or safely terminate arbitrary background processes. Performance depends on device-maker APIs, Android version, game support, and user-granted privileges.
 
-## Licensing and security
-The Developer and Support keys are compiled into the DEV APK and can be extracted. The local Key Center generator is a demonstration only; generated keys are not active licenses. Production key generation, first-activation timing, account/device limits, expiry, revocation, and validation must be implemented by a secure backend with secrets kept server-side.
+## License system
+The local Developer/Support keys and Key Center are prototypes only, not secure for production. A Supabase backend foundation is now in `supabase/`: database migration and Edge Functions for first activation, expiry, device limits, key creation, listing, and revocation. See [supabase/README.md](supabase/README.md).
+
+**Not connected yet:** the account owner must create the Supabase project. After that, its URL and publishable key can be configured in Android. The service-role key and admin secret must remain server-side. The Android USER activation screen and DEV admin interface still need to be connected. Current debug APKs are not production-secure.
 
 ## Build
 Use JDK 17 and Android SDK 35.
