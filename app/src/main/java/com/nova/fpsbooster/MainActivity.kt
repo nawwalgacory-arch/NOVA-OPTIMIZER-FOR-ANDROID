@@ -457,6 +457,25 @@ class MainActivity : Activity() {
         }
         content.addView(label("NOVA  /  PERFORMANCE", 22f, cyan, true))
         content.addView(label("ANDROID GAMING • SMART OPTIMIZATION", 12f, Color.LTGRAY))
+        val selectedGameName = selectedPackage?.let { pkg ->
+            try { packageManager.getApplicationLabel(packageManager.getApplicationInfo(pkg, 0)).toString() }
+            catch (_: Exception) { null }
+        } ?: "Belum ada game dipilih"
+        val quickBoostCard = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(12), dp(8), dp(12), dp(10))
+            background = GradientDrawable().apply {
+                cornerRadius = dp(16).toFloat()
+                setColor(Color.rgb(8, 29, 43))
+                setStroke(dp(1), Color.rgb(0, 150, 185))
+            }
+        }
+        quickBoostCard.addView(label("QUICK BOOST CENTER", 16f, cyan, true))
+        quickBoostCard.addView(label("GAME: $selectedGameName", 13f, Color.WHITE, true))
+        quickBoostCard.addView(button("PILIH GAME") { showGameLibrary() })
+        content.addView(quickBoostCard, LinearLayout.LayoutParams(-1, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+            bottomMargin = dp(10)
+        })
         val memoryInfo = ActivityManager.MemoryInfo()
         (getSystemService(ACTIVITY_SERVICE) as ActivityManager).getMemoryInfo(memoryInfo)
         val availableRamMb = memoryInfo.availMem / (1024L * 1024L)
@@ -522,7 +541,7 @@ class MainActivity : Activity() {
             "Uji Cloudflare, Google, dan Quad9 secara otomatis. NOVA merekomendasikan resolver dengan respons DoH tercepat; penerapan Private DNS tetap perlu konfirmasi di Android.",
             11f, Color.LTGRAY
         ))
-        content.addView(button("BOOST") { verifyUserAccess { runDnsAutoSelection() } }.apply {
+        content.addView(button("BOOST") { optimizeAndLaunch() }.apply {
             background = GradientDrawable().apply {
                 cornerRadius = 16f
                 setColor(cyan)
@@ -535,7 +554,6 @@ class MainActivity : Activity() {
         content.addView(button("TEST ALL DNS PROVIDERS") { verifyUserAccess { runDnsAutoSelection() } })
         content.addView(label("GAME LIBRARY", 17f, Color.WHITE, true))
         content.addView(button("OPEN GAME LIBRARY") { showGameLibrary() })
-        content.addView(button("OPEN OPTIMIZER") { showOptimizerPage() })
         val dashboardScroll = ScrollView(this).apply {
             isFillViewport = true
             clipToPadding = false
@@ -592,7 +610,7 @@ class MainActivity : Activity() {
         body.addView(scroller, LinearLayout.LayoutParams(-1, 0, 1f))
         status = label("Pilih game dari daftar.", 12f, cyan)
         body.addView(status)
-        body.addView(button("LANJUT KE OPTIMIZER") { showOptimizerPage() })
+        body.addView(button("BOOST & OPEN SELECTED GAME") { optimizeAndLaunch() })
         search.addTextChangedListener(object : TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
             override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
@@ -703,7 +721,8 @@ class MainActivity : Activity() {
     private fun performOptimizeAndLaunch() {
         val pkg = selectedPackage
         if (pkg == null) {
-            status.text = "Select a game first."
+            if (::status.isInitialized) status.text = "Pilih game terlebih dahulu."
+            showGameLibrary()
             return
         }
 
@@ -711,8 +730,8 @@ class MainActivity : Activity() {
             packageManager.getApplicationInfo(pkg, 0)
         } catch (_: PackageManager.NameNotFoundException) {
             selectedPackage = null
-            status.text = "Game tidak lagi terpasang. Pilih game lain."
-            loadGames()
+            if (::status.isInitialized) status.text = "Game tidak lagi terpasang. Pilih game lain."
+            showGameLibrary()
             return
         }
         val appName = packageManager.getApplicationLabel(selectedAppInfo).toString()
@@ -777,10 +796,10 @@ class MainActivity : Activity() {
         val launch = packageManager.getLaunchIntentForPackage(pkg)
         if (launch != null) {
             launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            status.text = "Smart check selesai. Membuka $appName."
+            if (::status.isInitialized) status.text = "Smart check selesai. Membuka $appName."
             startActivity(launch)
         } else {
-            status.text = "Game ini tidak dapat dibuka."
+            if (::status.isInitialized) status.text = "Game ini tidak dapat dibuka."
         }
     }
 
@@ -825,27 +844,14 @@ class MainActivity : Activity() {
                     return@runOnUiThread
                 }
                 val best = results.first()
-                val details = buildString {
-                    append("REKOMENDASI OTOMATIS: ${best.first.name}\n")
-                    append("Hostname: ${best.first.hostname}\n")
-                    append("Rata-rata respons: ${best.second} ms\n\n")
-                    append("Hasil pengujian DoH:\n")
-                    results.forEach { (provider, latency) ->
-                        append("• ${provider.name}: ${latency} ms\n")
-                    }
-                    append("\nHasil ini mengukur waktu respons resolver DoH dari jaringan saat ini, bukan FPS atau kecepatan Wi-Fi keseluruhan. NOVA tidak mengubah DNS sistem secara diam-diam.")
-                    append("\n\nUntuk menerapkan rekomendasi, Android akan meminta konfirmasi melalui pengaturan Private DNS.")
-                }
-                AlertDialog.Builder(this)
-                    .setTitle("DNS TERCEPAT: ${best.first.name}")
-                    .setMessage(details)
-                    .setPositiveButton("SALIN & BUKA PENGATURAN") { _, _ ->
-                        val clipboard = getSystemService(CLIPBOARD_SERVICE) as ClipboardManager
-                        clipboard.setPrimaryClip(ClipData.newPlainText("Private DNS hostname", best.first.hostname))
-                        openPrivateDnsSettings()
-                    }
-                    .setNegativeButton("TUTUP", null)
-                    .show()
+                val clipboard = getSystemService(CLIPBOARD_SERVICE) as ClipboardManager
+                clipboard.setPrimaryClip(ClipData.newPlainText("Private DNS hostname", best.first.hostname))
+                Toast.makeText(
+                    this,
+                    "DNS tercepat: ${best.first.name} • ${best.second} ms. Hostname disalin; konfirmasi penerapan di pengaturan Android.",
+                    Toast.LENGTH_LONG
+                ).show()
+                openPrivateDnsSettings()
             }
         }.start()
     }
