@@ -7,6 +7,8 @@ import android.os.BatteryManager
 import android.os.Build
 import android.os.PowerManager
 import android.content.IntentFilter
+import android.content.ClipboardManager
+import android.content.ClipData
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.pm.ApplicationInfo
@@ -136,8 +138,8 @@ class MainActivity : Activity() {
             "Tes respons DNS sistem. Pilihan Private DNS: Cloudflare (one.one.one.one), Google (dns.google), Quad9 (dns.quad9.net). Penerapan dilakukan melalui pengaturan Android.",
             11f, Color.LTGRAY
         ))
-        content.addView(button("ONE-CLICK DNS RESPONSE TEST") { testCurrentDns() })
-        content.addView(button("OPEN ANDROID PRIVATE DNS SETTINGS") { openPrivateDnsSettings() })
+        content.addView(button("ONE-CLICK DNS TUNER • CHOOSE DNS") { showDnsChoices() })
+        content.addView(button("TEST CURRENT DNS RESPONSE") { testCurrentDns() })
         content.addView(label("SELECT A GAME / APP", 17f, Color.WHITE, true))
         val searchInput = EditText(this).apply {
             hint = "Search game or app"
@@ -272,6 +274,29 @@ class MainActivity : Activity() {
         } else {
             status.text = "Game ini tidak dapat dibuka."
         }
+    }
+
+    private fun showDnsChoices() {
+        val providers = arrayOf(
+            "Cloudflare • one.one.one.one",
+            "Google • dns.google",
+            "Quad9 • dns.quad9.net"
+        )
+        val hosts = arrayOf("one.one.one.one", "dns.google", "dns.quad9.net")
+        AlertDialog.Builder(this)
+            .setTitle("PILIH PRIVATE DNS")
+            .setItems(providers) { _, which ->
+                val clipboard = getSystemService(CLIPBOARD_SERVICE) as ClipboardManager
+                clipboard.setPrimaryClip(ClipData.newPlainText("Private DNS hostname", hosts[which]))
+                AlertDialog.Builder(this)
+                    .setTitle("DNS SIAP DITERAPKAN")
+                    .setMessage("Hostname ${hosts[which]} sudah disalin. Android akan membuka pengaturan Private DNS. Pilih Private DNS provider hostname, lalu tempel hostname tersebut dan simpan.")
+                    .setPositiveButton("BUKA PENGATURAN") { _, _ -> openPrivateDnsSettings() }
+                    .setNegativeButton("NANTI", null)
+                    .show()
+            }
+            .setNegativeButton("BATAL", null)
+            .show()
     }
 
     private fun testCurrentDns() {
