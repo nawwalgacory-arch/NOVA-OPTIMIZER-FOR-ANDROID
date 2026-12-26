@@ -780,9 +780,9 @@ class MainActivity : Activity() {
         }
         val plugged = battery?.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) ?: 0
         val powerSource = when {
-            plugged and BatteryManager.BATTERY_PLUGGED_AC != 0 -> "AC adapter"
-            plugged and BatteryManager.BATTERY_PLUGGED_USB != 0 -> "USB"
-            plugged and BatteryManager.BATTERY_PLUGGED_WIRELESS != 0 -> "Wireless"
+            (plugged and BatteryManager.BATTERY_PLUGGED_AC) != 0 -> "AC adapter"
+            (plugged and BatteryManager.BATTERY_PLUGGED_USB) != 0 -> "USB"
+            (plugged and BatteryManager.BATTERY_PLUGGED_WIRELESS) != 0 -> "Wireless"
             else -> "Not connected"
         }
 
