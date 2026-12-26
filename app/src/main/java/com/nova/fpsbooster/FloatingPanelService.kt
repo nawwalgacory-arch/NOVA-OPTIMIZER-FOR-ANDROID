@@ -12,6 +12,7 @@ import android.widget.Button
 import android.widget.GridLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
+import android.widget.SeekBar
 import android.widget.TextView
 import java.io.RandomAccessFile
 
@@ -75,43 +76,89 @@ class FloatingPanelService : Service() {
             background = GradientDrawable().apply {
                 shape = GradientDrawable.OVAL
                 setColor(Color.BLACK)
-                setStroke(dp(2), Color.rgb(0, 220, 255))
+                setStroke(dp(2), Color.rgb(0, 190, 255))
             }
             clipToOutline = true
-            elevation = dp(8).toFloat()
+            elevation = dp(6).toFloat()
         }
-        val card = LinearLayout(this).apply {
+
+        var opacity = 80
+        var lastVisibleOpacity = 80
+        lateinit var card: LinearLayout
+        fun applyOpacity(value: Int) {
+            opacity = value.coerceIn(0, 100)
+            if (opacity > 0) lastVisibleOpacity = opacity
+            val alpha = opacity / 100f
+            card.alpha = alpha
+            bubble.alpha = alpha
+        }
+
+        card = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(12), dp(10), dp(12), dp(10))
+            setPadding(dp(12), dp(11), dp(12), dp(11))
             background = GradientDrawable(GradientDrawable.Orientation.TL_BR,
-                intArrayOf(Color.rgb(8, 20, 34), Color.rgb(4, 10, 18))).apply {
-                cornerRadius = dp(15).toFloat()
-                setStroke(dp(1), Color.rgb(0, 190, 235))
+                intArrayOf(Color.rgb(7, 15, 29), Color.rgb(3, 8, 17))).apply {
+                cornerRadius = dp(16).toFloat()
+                setStroke(dp(1), Color.rgb(0, 115, 205))
             }
-            addView(TextView(this@FloatingPanelService).apply {
-                text = "NOVA GAME PANEL"; textSize = 13f
-                setTextColor(Color.rgb(0, 220, 255)); typeface = Typeface.DEFAULT_BOLD
+            elevation = dp(10).toFloat()
+
+            val header = LinearLayout(this@FloatingPanelService).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+            }
+            header.addView(TextView(this@FloatingPanelService).apply {
+                text = "NOVA  FPS BOOSTER"
+                textSize = 13f
+                setTextColor(Color.rgb(30, 190, 255))
+                typeface = Typeface.DEFAULT_BOLD
+            }, LinearLayout.LayoutParams(0, dp(34), 1f))
+            header.addView(TextView(this@FloatingPanelService).apply {
+                text = "⏻"
+                textSize = 22f
+                gravity = Gravity.CENTER
+                setTextColor(Color.WHITE)
+                contentDescription = "Matikan Floating Panel"
+                setOnClickListener { stopSelf() }
+            }, LinearLayout.LayoutParams(dp(38), dp(34)))
+            addView(header)
+
+            val divider = View(this@FloatingPanelService).apply {
+                setBackgroundColor(Color.rgb(0, 95, 165))
+            }
+            addView(divider, LinearLayout.LayoutParams(-1, dp(1)).apply {
+                topMargin = dp(4); bottomMargin = dp(8)
             })
-            val grid = GridLayout(this@FloatingPanelService).apply { columnCount = 2; rowCount = 2 }
+
+            val grid = GridLayout(this@FloatingPanelService).apply {
+                columnCount = 2
+                rowCount = 2
+            }
             fun tile(title: String, initial: String): TextView {
                 val box = LinearLayout(this@FloatingPanelService).apply {
                     orientation = LinearLayout.VERTICAL
-                    setPadding(dp(9), dp(6), dp(9), dp(6))
+                    setPadding(dp(9), dp(7), dp(9), dp(7))
                     background = GradientDrawable().apply {
-                        setColor(Color.rgb(13, 38, 58)); cornerRadius = dp(9).toFloat()
-                        setStroke(dp(1), Color.rgb(30, 83, 120))
+                        setColor(Color.rgb(10, 27, 46))
+                        cornerRadius = dp(9).toFloat()
+                        setStroke(dp(1), Color.rgb(22, 65, 105))
                     }
                     addView(TextView(this@FloatingPanelService).apply {
-                        text = title; textSize = 10f; setTextColor(Color.LTGRAY)
+                        text = title
+                        textSize = 10f
+                        setTextColor(Color.LTGRAY)
                     })
                 }
                 val value = TextView(this@FloatingPanelService).apply {
-                    text = initial; textSize = 19f; typeface = Typeface.DEFAULT_BOLD
-                    setTextColor(Color.rgb(0, 220, 255))
+                    text = initial
+                    textSize = 18f
+                    typeface = Typeface.DEFAULT_BOLD
+                    setTextColor(Color.rgb(0, 190, 255))
                 }
                 box.addView(value)
                 grid.addView(box, GridLayout.LayoutParams().apply {
-                    width = dp(94); height = dp(58); setMargins(dp(3), dp(3), dp(3), dp(3))
+                    width = dp(94); height = dp(56)
+                    setMargins(dp(3), dp(3), dp(3), dp(3))
                 })
                 return value
             }
@@ -120,35 +167,81 @@ class FloatingPanelService : Service() {
             cpuValue = tile("CPU", "—")
             gpuValue = tile("GPU", "N/A")
             addView(grid)
-            addView(TextView(this@FloatingPanelService).apply {
-                text = "BATTERY"; textSize = 10f; setTextColor(Color.LTGRAY)
-                setPadding(dp(2), dp(8), 0, 0)
-            })
-            batteryValue = TextView(this@FloatingPanelService).apply {
-                text = "—"; textSize = 18f; typeface = Typeface.DEFAULT_BOLD
-                setTextColor(Color.WHITE); setPadding(dp(2), 0, 0, dp(7))
+
+            val batteryRow = LinearLayout(this@FloatingPanelService).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(dp(5), dp(7), dp(5), dp(3))
             }
-            addView(batteryValue)
+            batteryRow.addView(TextView(this@FloatingPanelService).apply {
+                text = "BATTERY"
+                textSize = 11f
+                setTextColor(Color.LTGRAY)
+            }, LinearLayout.LayoutParams(0, -2, 1f))
+            batteryValue = TextView(this@FloatingPanelService).apply {
+                text = "—"
+                textSize = 17f
+                typeface = Typeface.DEFAULT_BOLD
+                setTextColor(Color.rgb(90, 235, 105))
+            }
+            batteryRow.addView(batteryValue)
+            addView(batteryRow)
+
+            val opacityRow = LinearLayout(this@FloatingPanelService).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(dp(3), dp(4), dp(3), dp(5))
+            }
+            opacityRow.addView(TextView(this@FloatingPanelService).apply {
+                text = "Opacity"
+                textSize = 11f
+                setTextColor(Color.LTGRAY)
+            })
+            val opacityLabel = TextView(this@FloatingPanelService).apply {
+                text = "80%"
+                textSize = 11f
+                setTextColor(Color.WHITE)
+                gravity = Gravity.CENTER
+            }
+            val opacitySeek = SeekBar(this@FloatingPanelService).apply {
+                max = 100
+                progress = 80
+                progressTintList = android.content.res.ColorStateList.valueOf(Color.rgb(0, 175, 255))
+                thumbTintList = android.content.res.ColorStateList.valueOf(Color.WHITE)
+                setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                    override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
+                        opacityLabel.text = "$progress%"
+                        applyOpacity(progress)
+                    }
+                    override fun onStartTrackingTouch(seekBar: SeekBar?) {}
+                    override fun onStopTrackingTouch(seekBar: SeekBar?) {}
+                })
+            }
+            opacityRow.addView(opacitySeek, LinearLayout.LayoutParams(0, dp(34), 1f).apply {
+                leftMargin = dp(7); rightMargin = dp(5)
+            })
+            opacityRow.addView(opacityLabel, LinearLayout.LayoutParams(dp(38), -2))
+            addView(opacityRow)
+
             addView(Button(this@FloatingPanelService).apply {
-                text = "⚡  BOOST"; isAllCaps = false; setTextColor(Color.WHITE)
+                text = "BOOST"
+                isAllCaps = false
+                textSize = 15f
+                typeface = Typeface.DEFAULT_BOLD
+                setTextColor(Color.WHITE)
                 background = GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,
-                    intArrayOf(Color.rgb(0, 111, 255), Color.rgb(0, 205, 240))).apply { cornerRadius = dp(10).toFloat() }
+                    intArrayOf(Color.rgb(0, 105, 235), Color.rgb(0, 185, 235))).apply {
+                    cornerRadius = dp(10).toFloat()
+                }
                 setOnClickListener { launchSelectedGame() }
-            }, LinearLayout.LayoutParams(-1, dp(42)))
-            addView(TextView(this@FloatingPanelService).apply {
-                text = "FPS/GPU N/A jika data perangkat tidak tersedia."
-                textSize = 9f; setTextColor(Color.LTGRAY); setPadding(0, dp(6), 0, 0)
-            })
-            addView(TextView(this@FloatingPanelService).apply {
-                text = "TUTUP PANEL"; textSize = 10f; setTextColor(Color.rgb(0, 220, 255))
-                setPadding(0, dp(7), 0, 0); setOnClickListener { stopSelf() }
-            })
+            }, LinearLayout.LayoutParams(-1, dp(42)).apply { topMargin = dp(5) })
         }
+
         card.visibility = View.GONE
         val container = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            addView(bubble, LinearLayout.LayoutParams(dp(52), dp(52)))
-            addView(card, LinearLayout.LayoutParams(dp(220), -2).apply { topMargin = dp(7) })
+            addView(bubble, LinearLayout.LayoutParams(dp(48), dp(48)))
+            addView(card, LinearLayout.LayoutParams(dp(222), -2).apply { topMargin = dp(6) })
         }
         val params = WindowManager.LayoutParams(
             WindowManager.LayoutParams.WRAP_CONTENT, WindowManager.LayoutParams.WRAP_CONTENT,
@@ -156,18 +249,32 @@ class FloatingPanelService : Service() {
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
             PixelFormat.TRANSLUCENT
         ).apply { gravity = Gravity.TOP or Gravity.START; x = dp(8); y = dp(120) }
-        bubble.setOnClickListener { card.visibility = if (card.visibility == View.VISIBLE) View.GONE else View.VISIBLE }
+
+        fun togglePanel() {
+            if (opacity == 0) {
+                applyOpacity(lastVisibleOpacity.coerceAtLeast(1))
+                card.visibility = View.VISIBLE
+            } else {
+                card.visibility = if (card.visibility == View.VISIBLE) View.GONE else View.VISIBLE
+            }
+        }
+        bubble.setOnClickListener { togglePanel() }
+
         var sx = 0f; var sy = 0f; var px = 0; var py = 0
         bubble.setOnTouchListener { _, event ->
             when (event.action) {
-                MotionEvent.ACTION_DOWN -> { sx = event.rawX; sy = event.rawY; px = params.x; py = params.y; true }
+                MotionEvent.ACTION_DOWN -> {
+                    sx = event.rawX; sy = event.rawY; px = params.x; py = params.y; true
+                }
                 MotionEvent.ACTION_MOVE -> {
-                    params.x = px + (event.rawX - sx).toInt(); params.y = py + (event.rawY - sy).toInt()
+                    params.x = px + (event.rawX - sx).toInt()
+                    params.y = py + (event.rawY - sy).toInt()
                     try { wm.updateViewLayout(container, params) } catch (_: Exception) {}
                     true
                 }
                 MotionEvent.ACTION_UP -> {
-                    if (kotlin.math.abs(event.rawX - sx) < dp(6) && kotlin.math.abs(event.rawY - sy) < dp(6)) bubble.performClick()
+                    if (kotlin.math.abs(event.rawX - sx) < dp(6) &&
+                        kotlin.math.abs(event.rawY - sy) < dp(6)) bubble.performClick()
                     true
                 }
                 else -> true
