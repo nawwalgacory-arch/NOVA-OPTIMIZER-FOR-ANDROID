@@ -211,6 +211,9 @@ class MainActivity : Activity() {
                 }
             }
         })
+        if (expectedTier == "USER" && licenseClient.hasSavedLicense()) {
+            root.addView(button("RETRY LICENSE CHECK") { validateSavedLicense() })
+        }
         if (expectedTier == "SUPPORT") root.addView(button("BACK TO DEVELOPER MENU") { showDashboard() })
         setContentView(root)
     }
