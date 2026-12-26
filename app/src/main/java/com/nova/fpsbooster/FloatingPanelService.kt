@@ -10,6 +10,7 @@ import android.os.*
 import android.view.*
 import android.widget.Button
 import android.widget.GridLayout
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import java.io.RandomAccessFile
@@ -67,14 +68,17 @@ class FloatingPanelService : Service() {
     }
 
     private fun buildPanel() {
-        val bubble = TextView(this).apply {
-            text = "N"; textSize = 21f; gravity = Gravity.CENTER
-            setTextColor(Color.WHITE); typeface = Typeface.DEFAULT_BOLD
+        val bubble = ImageView(this).apply {
+            contentDescription = "NOVA FPS BOOSTER Floating Panel"
+            setImageResource(R.mipmap.ic_launcher)
+            scaleType = ImageView.ScaleType.CENTER_CROP
             background = GradientDrawable().apply {
                 shape = GradientDrawable.OVAL
-                setColor(Color.rgb(0, 105, 210))
+                setColor(Color.BLACK)
                 setStroke(dp(2), Color.rgb(0, 220, 255))
             }
+            clipToOutline = true
+            elevation = dp(8).toFloat()
         }
         val card = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
