@@ -10,7 +10,7 @@ Android-first gaming utility with a landscape black/cyan dashboard.
 - USER flavor has no Developer or Support access keys configured.
 
 ### DEV APK
-- Developer access is checked by the server; its secret is not embedded in the APK. The Key Center remains a local demo until its admin operations are connected.
+- Developer access is checked by the server; its secret is not embedded in the APK. The Key Center uses Supabase Auth admin login and server-side license create/list/revoke operations.
 - Support access is activated with a server-issued SUPPORT license key from the separate Support License Login.
 - Support cannot inherit Developer authorization or open Key Center.
 - Developer authorization resets whenever the special-access gate is opened.
@@ -37,7 +37,7 @@ A normal third-party Android app cannot universally force GPU clocks, unlock a g
 ## License system
 The Supabase backend in `supabase/` supports first activation, server-time expiry, device limits, revocation, and distinct USER/SUPPORT tiers. The Android app now has USER activation and SUPPORT license login screens. License keys are encrypted locally with Android Keystore; the app revalidates on launch/resume, every 60 seconds while open, and before Support-only screens. An expired/revoked USER session returns to license activation; an expired/revoked SUPPORT session is cleared and its restricted features are locked. See [supabase/README.md](supabase/README.md).
 
-**Still required before live activation:** the account owner must create/configure the Supabase project, run all three SQL migrations, deploy the five Edge Functions, and set the GitHub Actions repository secrets `NOVA_SUPABASE_URL` and `NOVA_SUPABASE_ANON_KEY`. The service-role key and admin secret must remain server-side. The DEV Key Center now signs in with a Supabase Auth administrator account and calls server-side create/list/revoke endpoints. A trusted admin UUID must first be enabled in `public.nova_admins`; see [supabase/README.md](supabase/README.md). Current APKs are debug builds and are not production-signed.
+**Still required before live activation:** the account owner must create/configure the Supabase project, run all four SQL migrations, deploy all six Edge Functions, and set the GitHub Actions repository secrets `NOVA_SUPABASE_URL` and `NOVA_SUPABASE_ANON_KEY`. The service-role key and Developer access key must remain in Supabase server secrets; never put them in the APK or source code. The DEV Key Center now signs in with a Supabase Auth administrator account and calls server-side create/list/revoke endpoints. A trusted admin UUID must first be enabled in `public.nova_admins`; see [supabase/README.md](supabase/README.md). Current APKs are debug builds and are not production-signed.
 
 ## Build
 Use JDK 17 and Android SDK 35.
