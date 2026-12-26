@@ -27,7 +27,7 @@ Android-first gaming utility with a landscape black/cyan dashboard.
 
 ## DNS Tuner and Smart Booster
 - DNS Tuner works without a VPN. It copies a Private DNS hostname (Cloudflare, Google, or Quad9) and opens Android network settings; the user must manually select the provider hostname and save it.
-- DNS testing performs a hostname lookup using the current system resolver. It is not a Wi-Fi throughput test and does not guarantee faster internet.
+- DNS testing sends a DNS query to each provider over DNS-over-HTTPS (DoH) and compares the measured HTTPS response time (two samples per provider). This includes network/TLS overhead and is not a raw UDP DNS benchmark, Wi-Fi throughput test, or guarantee of faster internet.
 - Smart Booster checks Android-reported memory, power-saver, battery-temperature, and thermal information where available, then launches the selected game. It does not change CPU/GPU clocks or guarantee higher FPS.
 - DNS Tuner and Smart Booster are shared by USER and DEV editions.
 
