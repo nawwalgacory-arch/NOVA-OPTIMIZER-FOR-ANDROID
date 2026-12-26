@@ -423,10 +423,32 @@ class MainActivity : Activity() {
         }
 
     private fun addNavButton(nav: LinearLayout, title: String, action: () -> Unit) {
-        val params = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(42))
-        params.bottomMargin = dp(6)
-        nav.addView(button(title, action), params)
+        val params = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(44))
+        params.bottomMargin = dp(8)
+        nav.addView(button(title, action).apply {
+            textSize = 11f
+            letterSpacing = 0.06f
+            background = GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,
+                intArrayOf(Color.rgb(13, 34, 49), Color.rgb(8, 20, 31))).apply {
+                cornerRadius = dp(12).toFloat()
+                setStroke(dp(1), Color.rgb(25, 91, 113))
+            }
+        }, params)
     }
+
+    private fun premiumCard(): LinearLayout = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        setPadding(dp(16), dp(14), dp(16), dp(14))
+        background = GradientDrawable(GradientDrawable.Orientation.TL_BR,
+            intArrayOf(Color.rgb(12, 39, 55), Color.rgb(8, 18, 29))).apply {
+            cornerRadius = dp(18).toFloat()
+            setStroke(dp(1), Color.rgb(0, 123, 157))
+        }
+        elevation = dp(3).toFloat()
+    }
+
+    private fun sectionCaption(text: String): TextView =
+        label(text, 11f, cyan, true).apply { letterSpacing = 0.12f }
 
     private fun showDashboard() {
         dashboardVisible = true
@@ -454,24 +476,18 @@ class MainActivity : Activity() {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(16), dp(8), dp(8), dp(8))
         }
-        content.addView(label("NOVA  /  PERFORMANCE", 22f, cyan, true))
-        content.addView(label("ANDROID GAMING • SMART OPTIMIZATION", 12f, Color.LTGRAY))
+        content.addView(label("GOOD GAMING. BETTER CONTROL.", 22f, Color.WHITE, true))
+        content.addView(label("NOVA PERFORMANCE CONSOLE  •  ANDROID", 11f, cyan, true))
+        content.addView(View(this), LinearLayout.LayoutParams(1, dp(8)))
         val selectedGameName = selectedPackage?.let { pkg ->
             try { packageManager.getApplicationLabel(packageManager.getApplicationInfo(pkg, 0)).toString() }
             catch (_: Exception) { null }
         } ?: "Belum ada game dipilih"
-        val quickBoostCard = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(12), dp(8), dp(12), dp(10))
-            background = GradientDrawable().apply {
-                cornerRadius = dp(16).toFloat()
-                setColor(Color.rgb(8, 29, 43))
-                setStroke(dp(1), Color.rgb(0, 150, 185))
-            }
-        }
-        quickBoostCard.addView(label("QUICK BOOST CENTER", 16f, cyan, true))
-        quickBoostCard.addView(label("GAME TERPILIH", 11f, cyan, true))
-        quickBoostCard.addView(label(selectedGameName, 15f, Color.WHITE, true))
+        val quickBoostCard = premiumCard()
+        quickBoostCard.addView(sectionCaption("01  /  QUICK BOOST CENTER"))
+        quickBoostCard.addView(label("READY FOR YOUR NEXT MATCH", 19f, Color.WHITE, true))
+        quickBoostCard.addView(label("GAME TERPILIH", 10f, cyan, true))
+        quickBoostCard.addView(label(selectedGameName, 16f, Color.WHITE, true))
         val screenRefreshRate = try { windowManager.defaultDisplay.refreshRate.toInt().coerceAtLeast(1) } catch (_: Exception) { 0 }
         quickBoostCard.addView(label(
             if (screenRefreshRate > 0) "BATAS REFRESH LAYAR • ${screenRefreshRate} Hz (potensi tampilan, bukan FPS game aktual)"
@@ -479,7 +495,7 @@ class MainActivity : Activity() {
             11f, Color.LTGRAY
         ))
         quickBoostCard.addView(button("PILIH / GANTI GAME") { showGameLibrary() })
-        quickBoostCard.addView(button("BOOST & OPEN GAME") { optimizeAndLaunch() }.apply {
+        quickBoostCard.addView(button("⚡  BOOST & OPEN GAME") { optimizeAndLaunch() }.apply {
             background = GradientDrawable().apply {
                 cornerRadius = dp(14).toFloat()
                 setColor(cyan)
@@ -935,6 +951,7 @@ class MainActivity : Activity() {
         }
         val input = EditText(this).apply {
             hint = "Developer access key"
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
             setSingleLine(true)
             setTextColor(Color.WHITE)
             setHintTextColor(Color.GRAY)
@@ -943,8 +960,10 @@ class MainActivity : Activity() {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(24), dp(24), dp(24), dp(24))
             setBackgroundColor(bg)
-            addView(label("SPECIAL ACCESS", 22f, cyan, true))
-            addView(label("Developer key opens Key Center. Support access uses a separate server-issued license key.", 13f, Color.LTGRAY))
+            addView(label("NOVA DEVELOPER", 25f, Color.WHITE, true))
+            addView(label("CONTROL CENTER  /  SECURE ACCESS", 11f, cyan, true))
+            addView(label("LANGKAH 1 DARI 2  •  VERIFIKASI KUNCI DEVELOPER", 13f, Color.WHITE, true))
+            addView(label("Masukkan Developer access key dari server NOVA. Setelah lolos, kamu masih perlu masuk memakai akun admin yang sudah diberi izin.", 12f, Color.LTGRAY))
             addView(input)
             addView(button("UNLOCK DEVELOPER SYSTEM") {
                 val enteredKey = input.text.toString().trim()
@@ -1078,8 +1097,9 @@ class MainActivity : Activity() {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(24), dp(24), dp(24), dp(24))
             setBackgroundColor(bg)
-            addView(label("DEVELOPER • ADMIN LOGIN", 22f, cyan, true))
-            addView(label("Masuk memakai akun admin Supabase yang sudah diberi izin Developer. Kunci admin tidak disimpan di APK.", 13f, Color.LTGRAY))
+            addView(label("NOVA KEY CENTER", 24f, Color.WHITE, true))
+            addView(label("SECURE ADMIN LOGIN  /  STEP 02", 11f, cyan, true))
+            addView(label("Masuk dengan email dan password Supabase. Email harus sudah terdaftar sebagai admin aktif di tabel nova_admins.", 12f, Color.LTGRAY))
         }
         val email = EditText(this).apply {
             hint = "Email admin Supabase"
