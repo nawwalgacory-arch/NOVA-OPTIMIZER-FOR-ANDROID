@@ -25,6 +25,7 @@ import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
 import java.net.HttpURLConnection
+import java.io.RandomAccessFile
 import java.net.URL
 import android.util.Base64
 import android.text.InputType
@@ -437,6 +438,61 @@ class MainActivity : Activity() {
         }
     }
 
+
+    private fun readCpuCounters(): LongArray? = try {
+        RandomAccessFile("/proc/stat", "r").use { file ->
+            val values = file.readLine().trim().split(Regex("\\s+")).drop(1).mapNotNull { it.toLongOrNull() }
+            if (values.size < 4) null else longArrayOf(values.sum(), values[3] + values.getOrElse(4) { 0L })
+        }
+    } catch (_: Exception) { null }
+
+    private fun readCpuUsagePercent(): Int? {
+        val first = readCpuCounters() ?: return null
+        return try {
+            Thread.sleep(220L)
+            val second = readCpuCounters() ?: return null
+            val total = second[0] - first[0]
+            val idle = second[1] - first[1]
+            if (total <= 0L || idle < 0L) null
+            else (((total - idle) * 100L) / total).toInt().coerceIn(0, 100)
+        } catch (_: Exception) { null }
+    }
+
+    private fun readDashboardShell(command: String): String? {
+        if (!shizukuIsOn()) return null
+        val remote = try {
+            val method = Shizuku::class.java.getDeclaredMethod(
+                "newProcess", Array<String>::class.java, Array<String>::class.java, String::class.java
+            )
+            method.isAccessible = true
+            method.invoke(null, arrayOf("sh", "-c", command), null, null)
+        } catch (_: Exception) { return null } ?: return null
+        return try {
+            val input = remote.javaClass.getMethod("getInputStream").invoke(remote) as java.io.InputStream
+            val output = input.bufferedReader().use { it.readText() }
+            val exit = remote.javaClass.getMethod("waitFor").invoke(remote) as Int
+            if (exit == 0) output else null
+        } catch (_: Exception) { null }
+        finally { try { remote.javaClass.getMethod("destroy").invoke(remote) } catch (_: Exception) { } }
+    }
+
+    private fun readGpuUsagePercent(): Int? {
+        val command = "if [ -r /sys/class/kgsl/kgsl-3d0/gpubusy ]; then cat /sys/class/kgsl/kgsl-3d0/gpubusy; else for d in /sys/class/devfreq/*gpu* /sys/class/devfreq/*mali*; do if [ -r \"\$d/busy_time\" ] && [ -r \"\$d/total_time\" ]; then cat \"\$d/busy_time\"; cat \"\$d/total_time\"; break; fi; done; fi"
+        fun counters(): LongArray? {
+            val output = readDashboardShell(command) ?: return null
+            val values = Regex("\\d+").findAll(output).mapNotNull { it.value.toLongOrNull() }.toList()
+            return if (values.size >= 2) longArrayOf(values[values.size - 2], values[values.size - 1]) else null
+        }
+        val first = counters() ?: return null
+        return try {
+            Thread.sleep(250L)
+            val second = counters() ?: return null
+            val busy = second[0] - first[0]
+            val total = second[1] - first[1]
+            if (busy < 0L || total <= 0L) null else ((busy * 100L) / total).toInt().coerceIn(0, 100)
+        } catch (_: Exception) { null }
+    }
+
     private fun label(text: String, size: Float, color: Int = Color.WHITE, bold: Boolean = false): TextView =
         TextView(this).apply {
             this.text = text
@@ -602,8 +658,12 @@ class MainActivity : Activity() {
         val cardParams = LinearLayout.LayoutParams(0, dp(154), 1f).apply {
             marginStart = dp(5); marginEnd = dp(5)
         }
-        gauges.addView(gaugeCard("CPU", null, "N/A", "Data CPU tidak tersedia"), cardParams)
-        gauges.addView(gaugeCard("GPU", null, "N/A", "Data GPU tidak tersedia"),
+        val cpuPercent = readCpuUsagePercent()
+        val gpuPercent = readGpuUsagePercent()
+        gauges.addView(gaugeCard("CPU", cpuPercent, cpuPercent?.let { "$it%" } ?: "N/A",
+            if (cpuPercent != null) "Penggunaan sistem saat ini" else "Data CPU belum terbaca"), cardParams)
+        gauges.addView(gaugeCard("GPU", gpuPercent, gpuPercent?.let { "$it%" } ?: "N/A",
+            if (gpuPercent != null) "Penggunaan GPU aktual" else "Driver/izin GPU belum tersedia"),
             LinearLayout.LayoutParams(0, dp(154), 1f).apply { marginStart = dp(5); marginEnd = dp(5) })
         gauges.addView(gaugeCard("RAM", ramUsedPercent, "$ramUsedPercent%", "$availableRamMb MB tersedia"),
             LinearLayout.LayoutParams(0, dp(154), 1f).apply { marginStart = dp(5); marginEnd = dp(5) })
@@ -962,8 +1022,10 @@ class MainActivity : Activity() {
             }
         } else "Tidak didukung Android versi ini"
 
-        body.addView(label("CPU  •  Data real-time tidak tersedia secara universal", 15f, Color.WHITE, true))
-        body.addView(label("GPU  •  Data real-time tidak tersedia secara universal", 15f, Color.WHITE, true))
+        val cpuNow = readCpuUsagePercent()
+        val gpuNow = readGpuUsagePercent()
+        body.addView(label("CPU  •  ${cpuNow?.let { "$it%" } ?: "N/A"}", 15f, Color.WHITE, true))
+        body.addView(label("GPU  •  ${gpuNow?.let { "$it%" } ?: "N/A"}", 15f, Color.WHITE, true))
         body.addView(label("RAM terpakai  •  ${usedRamPercent}% (${totalRamMb - availableRamMb} MB)", 15f, cyan, true))
         body.addView(label("RAM tersedia  •  $availableRamMb / $totalRamMb MB", 15f, cyan, true))
         body.addView(label("Baterai  •  ${batteryPercent?.let { "$it%" } ?: "Tidak tersedia"}", 15f, cyan, true))
