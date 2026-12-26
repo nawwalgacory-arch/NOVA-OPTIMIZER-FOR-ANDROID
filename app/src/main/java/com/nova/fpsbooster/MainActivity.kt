@@ -1565,10 +1565,10 @@ class MainActivity : Activity() {
         val profiles = listOf("STANDARD", "VIVID", "HD", "ULTRA", "SUPER EKD")
         val details = mapOf(
             "STANDARD" to "Tampilan standar dengan kompatibilitas paling luas.",
-            "VIVID" to "Preset rekomendasi warna lebih hidup. Hasil bergantung pada layar dan pengaturan game.",
-            "HD" to "Rekomendasi kualitas resolusi dan tekstur tinggi jika opsi tersedia di dalam game.",
-            "ULTRA" to "Rekomendasi kualitas tertinggi jika didukung game dan perangkat. Dapat meningkatkan suhu dan konsumsi baterai.",
-            "SUPER EKD" to "Preset visual NOVA tertinggi: memadukan karakter warna VIVID dan gaya visual ORGI, dengan sasaran tampilan HD/4K+. Efek nyata bergantung pada dukungan game, layar, dan GPU; bukan jaminan upscaling 4K atau DLSS."
+            "VIVID" to "Panduan memilih mode warna vivid melalui pengaturan resmi layar/perangkat; tidak mengubah shader game.",
+            "HD" to "Panduan memilih resolusi dan tekstur tinggi dari menu grafis resmi game jika tersedia.",
+            "ULTRA" to "Panduan memilih kualitas grafis tertinggi di dalam game. Dapat meningkatkan suhu dan konsumsi baterai.",
+            "SUPER EKD" to "Panduan konfigurasi visual tertinggi yang tersedia pada game dan layar. Tidak melakukan upscaling AI, ray tracing, atau DLSS."
         )
         val body = createSectionPage("GRAPHICS", "Graphics profile dan rekomendasi kualitas visual.")
         val content = LinearLayout(this).apply {
@@ -1578,9 +1578,45 @@ class MainActivity : Activity() {
         content.addView(premiumCard().apply {
             addView(sectionCaption("NOVA GRAPHICS CONTROL"))
             addView(label("GRAPHICS UNLOCK CENTER", 21f, Color.WHITE, true))
-            addView(label("Pilih preset visual untuk dijadikan panduan pengaturan game.", 12f, Color.LTGRAY))
-            addView(label("CURRENT PRESET  •  $selected", 13f, cyan, true))
+            addView(label("Kontrol mode game Android yang dapat diterapkan, ditambah profil panduan visual.", 12f, Color.LTGRAY))
+            addView(label("GAME TERPILIH  •  ${selectedPackage ?: "BELUM DIPILIH"}", 12f, cyan, true))
+            addView(label("CURRENT VISUAL PROFILE  •  $selected", 13f, cyan, true))
         }, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(12) })
+
+        content.addView(premiumCard().apply {
+            addView(sectionCaption("ANDROID GAME MODE"))
+            addView(label("APPLY REAL DEVICE GAME MODE", 17f, Color.WHITE, true))
+            addView(label("Meminta Android/OEM menerapkan intervensi performa game yang didukung. Ini tidak mengubah tekstur atau menyuntikkan DLSS.", 12f, Color.LTGRAY))
+            fun applyAndroidGameMode(mode: String, title: String) {
+                val pkg = selectedPackage
+                if (pkg.isNullOrBlank()) {
+                    Toast.makeText(this@MainActivity, "Pilih game terlebih dahulu di MY GAMES.", Toast.LENGTH_LONG).show()
+                    return
+                }
+                if (!shizukuIsOn()) {
+                    Toast.makeText(this@MainActivity, "Aktifkan dan izinkan Shizuku untuk menerapkan Game Mode.", Toast.LENGTH_LONG).show()
+                    return
+                }
+                val safePackage = pkg.replace("'", "")
+                Thread {
+                    val output = readDashboardShell("cmd game mode $mode '$safePackage'; echo NOVA_GAME_MODE_EXIT:\\$?")
+                    val exitCode = output?.let { Regex("NOVA_GAME_MODE_EXIT:(\\d+)").find(it)?.groupValues?.getOrNull(1)?.toIntOrNull() }
+                    runOnUiThread {
+                        if (exitCode == 0) {
+                            prefs.edit().putString("android_game_mode", mode).apply()
+                            Toast.makeText(this@MainActivity, "$title berhasil diminta ke Android untuk $safePackage.", Toast.LENGTH_LONG).show()
+                        } else {
+                            Toast.makeText(this@MainActivity, "Mode $title tidak didukung atau ditolak perangkat/game ini.", Toast.LENGTH_LONG).show()
+                        }
+                    }
+                }.start()
+            }
+            addView(button("⚡ PERFORMANCE MODE") { applyAndroidGameMode("performance", "Performance Mode") })
+            addView(button("BALANCED / STANDARD MODE") { applyAndroidGameMode("standard", "Standard Mode") })
+            addView(button("🔋 BATTERY MODE") { applyAndroidGameMode("battery", "Battery Mode") })
+            addView(label("Dampaknya bergantung pada versi Android, produsen HP, dan game. Tidak semua perangkat menerapkan perubahan visual.", 11f, Color.LTGRAY))
+        }, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(12) })
+
         profiles.forEach { profile ->
             val active = selected == profile
             content.addView(premiumCard().apply {
@@ -1595,8 +1631,12 @@ class MainActivity : Activity() {
                 })
             }, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(10) })
         }
-        content.addView(label("IMPORTANT", 11f, cyan, true))
-        content.addView(label("Preset ini menyimpan pilihan dan panduan. NOVA tidak dapat memaksa game lain membuka opsi grafis tersembunyi atau menjalankan resolusi/FPS di luar dukungan resmi game dan GPU.", 12f, Color.LTGRAY))
+        content.addView(label("BATAS TEKNOLOGI & HASIL", 11f, cyan, true))
+        content.addView(label("Profil VIVID/HD/ULTRA/SUPER EKD adalah panduan pilihan grafis dalam game, bukan pemroses gambar. Android tidak menyediakan API aplikasi biasa untuk mengganti shader/tekstur game lain atau menambahkan DLSS 5. Peningkatan detail nyata memerlukan dukungan engine/game, GPU, dan fitur upscaling resmi.", 12f, Color.LTGRAY))
+        content.addView(button("OPEN ANDROID DISPLAY SETTINGS") {
+            try { startActivity(Intent(Settings.ACTION_DISPLAY_SETTINGS)) }
+            catch (_: Exception) { Toast.makeText(this@MainActivity, "Pengaturan layar tidak dapat dibuka.", Toast.LENGTH_SHORT).show() }
+        })
         content.addView(button("BACK TO DASHBOARD") { showDashboard() })
         body.addView(ScrollView(this).apply { isFillViewport = true; addView(content) },
             LinearLayout.LayoutParams(-1, 0, 1f))
