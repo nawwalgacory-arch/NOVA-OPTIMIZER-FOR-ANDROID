@@ -24,6 +24,7 @@ import android.text.InputType
 import android.text.Editable
 import android.text.TextWatcher
 import android.view.View
+import android.view.Gravity
 import android.widget.Button
 import android.widget.EditText
 import android.widget.LinearLayout
@@ -208,13 +209,17 @@ class MainActivity : Activity() {
             setTextColor(Color.WHITE)
             background = GradientDrawable().apply {
                 shape = GradientDrawable.RECTANGLE
-                cornerRadius = 14f
-                setColor(Color.rgb(0, 145, 175))
-                setStroke(1, Color.rgb(0, 213, 245))
+                cornerRadius = 12f
+                setColor(Color.rgb(14, 31, 46))
+                setStroke(1, Color.rgb(0, 150, 185))
             }
             isAllCaps = false
-            textSize = 13f
-            setPadding(12, 10, 12, 10)
+            gravity = Gravity.CENTER
+            textSize = 12f
+            minHeight = 42
+            minimumHeight = 42
+            setPadding(10, 8, 10, 8)
+            stateListAnimator = null
             setOnClickListener { action() }
         }
 
@@ -245,7 +250,7 @@ class MainActivity : Activity() {
             orientation = LinearLayout.VERTICAL
             setPadding(16, 8, 8, 8)
         }
-        content.addView(label("PERFORMANCE CONTROL CENTER", 22f, cyan, true))
+        content.addView(label("NOVA  /  PERFORMANCE", 22f, cyan, true))
         content.addView(label("ANDROID GAMING • SMART OPTIMIZATION", 12f, Color.LTGRAY))
         val memoryInfo = ActivityManager.MemoryInfo()
         (getSystemService(ACTIVITY_SERVICE) as ActivityManager).getMemoryInfo(memoryInfo)
@@ -311,14 +316,27 @@ class MainActivity : Activity() {
             "Tes respons DNS sistem. Pilihan Private DNS: Cloudflare (one.one.one.one), Google (dns.google), Quad9 (dns.quad9.net). Penerapan dilakukan melalui pengaturan Android.",
             11f, Color.LTGRAY
         ))
-        content.addView(button("BOOST") { verifyUserAccess { showDnsChoices() } })
+        content.addView(button("BOOST") { verifyUserAccess { showDnsChoices() } }.apply {
+            background = GradientDrawable().apply {
+                cornerRadius = 16f
+                setColor(cyan)
+                setStroke(1, Color.WHITE)
+            }
+            setTextColor(Color.rgb(3, 15, 24))
+            textSize = 15f
+            minHeight = 52
+        })
         content.addView(button("TEST CURRENT DNS RESPONSE") { verifyUserAccess { testCurrentDns() } })
         content.addView(label("GAME LIBRARY", 17f, Color.WHITE, true))
         content.addView(button("OPEN GAME LIBRARY") { showGameLibrary() })
         content.addView(button("OPEN OPTIMIZER") { showOptimizerPage() })
-        root.addView(content, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f))
+        val dashboardScroll = ScrollView(this).apply {
+            isFillViewport = true
+            clipToPadding = false
+            addView(content)
+        }
+        root.addView(dashboardScroll, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f))
         setContentView(root)
-        loadGames()
     }
 
 
