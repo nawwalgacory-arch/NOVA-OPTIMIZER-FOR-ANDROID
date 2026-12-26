@@ -25,9 +25,15 @@ jobs:
           NOVA_SUPABASE_URL: ${{ secrets.NOVA_SUPABASE_URL }}
           NOVA_SUPABASE_ANON_KEY: ${{ secrets.NOVA_SUPABASE_ANON_KEY }}
         run: gradle --no-daemon assembleUserDebug assembleDevDebug -PNOVA_SUPABASE_URL="$NOVA_SUPABASE_URL" -PNOVA_SUPABASE_ANON_KEY="$NOVA_SUPABASE_ANON_KEY"
-      - name: Upload APK artifacts
+      - name: Upload USER APK
         uses: actions/upload-artifact@v4
         with:
-          name: nova-fps-booster-apks
-          path: app/build/outputs/apk/**/*.apk
+          name: NOVA-FPS-BOOSTER-USER
+          path: app/build/outputs/apk/user/debug/app-user-debug.apk
+          if-no-files-found: error
+      - name: Upload DEV APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: NOVA-FPS-BOOSTER-DEV
+          path: app/build/outputs/apk/dev/debug/app-dev-debug.apk
           if-no-files-found: error
