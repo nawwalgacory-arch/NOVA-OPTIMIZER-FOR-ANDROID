@@ -272,6 +272,94 @@ class FloatingPanelService : Service() {
             opacityRow.addView(opacityLabel, LinearLayout.LayoutParams(dp(38), -2))
             addView(opacityRow)
 
+            // DRAG FIRE is a saved user profile/level control; it does not inject input into games.
+            val dragPrefs = getSharedPreferences("nova_floating_panel", MODE_PRIVATE)
+            var selectedDragMode = dragPrefs.getString("drag_fire_mode", "SMOOTH") ?: "SMOOTH"
+            val dragFireTitle = TextView(this@FloatingPanelService).apply {
+                text = "DRAG FIRE"
+                textSize = 11f
+                typeface = Typeface.DEFAULT_BOLD
+                setTextColor(Color.rgb(0, 190, 255))
+                setPadding(dp(4), dp(7), dp(4), dp(3))
+            }
+            addView(dragFireTitle)
+
+            val dragModeRow = LinearLayout(this@FloatingPanelService).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER
+            }
+            val dragModeButtons = mutableMapOf<String, TextView>()
+            fun renderDragModeSelection() {
+                dragModeButtons.forEach { (mode, button) ->
+                    val active = mode == selectedDragMode
+                    button.setTextColor(if (active) Color.WHITE else Color.LTGRAY)
+                    button.background = GradientDrawable().apply {
+                        setColor(if (active) Color.rgb(0, 105, 190) else Color.rgb(10, 27, 46))
+                        cornerRadius = dp(7).toFloat()
+                        setStroke(dp(1), if (active) Color.rgb(0, 200, 255) else Color.rgb(35, 65, 95))
+                    }
+                }
+            }
+            listOf("LOW", "SMOOTH", "EASY").forEach { mode ->
+                val modeButton = TextView(this@FloatingPanelService).apply {
+                    text = mode
+                    textSize = 10f
+                    typeface = Typeface.DEFAULT_BOLD
+                    gravity = Gravity.CENTER
+                    setPadding(dp(3), dp(8), dp(3), dp(8))
+                    setOnClickListener {
+                        selectedDragMode = mode
+                        dragPrefs.edit().putString("drag_fire_mode", mode).apply()
+                        renderDragModeSelection()
+                    }
+                }
+                dragModeButtons[mode] = modeButton
+                dragModeRow.addView(modeButton, LinearLayout.LayoutParams(0, dp(32), 1f).apply {
+                    leftMargin = dp(2); rightMargin = dp(2)
+                })
+            }
+            renderDragModeSelection()
+            addView(dragModeRow)
+
+            val dragValueRow = LinearLayout(this@FloatingPanelService).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(dp(3), dp(2), dp(3), dp(1))
+                addView(TextView(this@FloatingPanelService).apply {
+                    text = "LEVEL"
+                    textSize = 10f
+                    setTextColor(Color.LTGRAY)
+                }, LinearLayout.LayoutParams(0, -2, 1f))
+            }
+            val dragValueLabel = TextView(this@FloatingPanelService).apply {
+                textSize = 12f
+                typeface = Typeface.DEFAULT_BOLD
+                setTextColor(Color.WHITE)
+                gravity = Gravity.CENTER
+            }
+            dragValueRow.addView(dragValueLabel, LinearLayout.LayoutParams(dp(38), -2))
+            addView(dragValueRow)
+
+            val dragLevelSeek = SeekBar(this@FloatingPanelService).apply {
+                max = 99
+                progress = (dragPrefs.getInt("drag_fire_level", 50).coerceIn(1, 100) - 1)
+                progressTintList = android.content.res.ColorStateList.valueOf(Color.rgb(0, 175, 255))
+                thumbTintList = android.content.res.ColorStateList.valueOf(Color.WHITE)
+                dragValueLabel.text = (progress + 1).toString()
+                setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                    override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
+                        val level = progress + 1
+                        dragValueLabel.text = level.toString()
+                        if (fromUser) dragPrefs.edit().putInt("drag_fire_level", level).apply()
+                    }
+                    override fun onStartTrackingTouch(seekBar: SeekBar?) {}
+                    override fun onStopTrackingTouch(seekBar: SeekBar?) {}
+                })
+            }
+            addView(dragLevelSeek, LinearLayout.LayoutParams(-1, dp(30)).apply {
+                leftMargin = dp(2); rightMargin = dp(2); bottomMargin = dp(3)
+            })
+
             addView(Button(this@FloatingPanelService).apply {
                 text = "BOOST"
                 isAllCaps = false
