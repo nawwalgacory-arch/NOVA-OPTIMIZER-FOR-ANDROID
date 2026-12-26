@@ -562,10 +562,10 @@ class MainActivity : Activity() {
     }
 
     private fun showSupportCenter() {
-        if (!BuildConfig.DEV_EDITION || licenseClient.activeTier() != "SUPPORT") {
-            showDashboard()
-            return
-        }
+        verifySupportAccess { renderSupportCenter() }
+    }
+
+    private fun renderSupportCenter() {
         val expiry = getSharedPreferences("nova_license_session", MODE_PRIVATE)
             .getString("expires_at", "Diperiksa oleh server") ?: "Diperiksa oleh server"
         val root = LinearLayout(this).apply {
