@@ -28,6 +28,7 @@ android {
             resValue("string", "app_name", "NOVA FPS BOOSTER DEV")
             buildConfigField("Boolean", "DEV_EDITION", "true")
             buildConfigField("String", "DEV_ACCESS_KEY", "\"DEVELOPER_NOVA_BOOSTER\"")
+            buildConfigField("String", "SUPPORT_ACCESS_KEY", "\"SUPPORT_NOVA_BOOSTER\"")
         }
     }
     buildFeatures { buildConfig = true }
