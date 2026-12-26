@@ -495,19 +495,18 @@ class MainActivity : Activity() {
             addView(label("SPECIAL ACCESS", 22f, cyan, true))
             addView(label("Developer key opens Key Center. Support key opens Advanced Optimizer and Graphics Unlock Center.", 13f, Color.LTGRAY))
             addView(input)
-            addView(button("UNLOCK SYSTEM") {
+            addView(button("UNLOCK DEVELOPER SYSTEM") {
                 val enteredKey = input.text.toString().trim()
-                when {
-                    BuildConfig.DEV_EDITION && enteredKey == BuildConfig.DEV_ACCESS_KEY -> {
-                        developerUnlocked = true
-                        showKeyCenter()
-                    }
-                    BuildConfig.DEV_EDITION && enteredKey == BuildConfig.SUPPORT_ACCESS_KEY && BuildConfig.SUPPORT_ACCESS_KEY.isNotBlank() -> {
-                        developerUnlocked = false
-                        showLicenseActivation("SUPPORT")
-                    }
-                    else -> Toast.makeText(this@MainActivity, "Access key tidak valid.", Toast.LENGTH_SHORT).show()
+                if (BuildConfig.DEV_EDITION && enteredKey == BuildConfig.DEV_ACCESS_KEY) {
+                    developerUnlocked = true
+                    showKeyCenter()
+                } else {
+                    Toast.makeText(this@MainActivity, "Developer key tidak valid.", Toast.LENGTH_SHORT).show()
                 }
+            })
+            addView(button("SUPPORT LICENSE LOGIN") {
+                developerUnlocked = false
+                showLicenseActivation("SUPPORT")
             })
             addView(button("BACK") { showDashboard() })
         }
