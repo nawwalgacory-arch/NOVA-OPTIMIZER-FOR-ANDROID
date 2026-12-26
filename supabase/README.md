@@ -11,7 +11,7 @@ This is the server-side foundation for license activation. Private secrets stay 
 ## Setup (account owner action required)
 1. Create a Supabase project at https://supabase.com.
 2. Run `migrations/202612260001_license_system.sql` in the Supabase SQL Editor.
-3. Run the additional migration `migrations/202612260002_license_revalidation.sql`.
+3. Run the additional migrations `migrations/202612260002_license_revalidation.sql` and `migrations/202612260003_access_tiers.sql`.
 4. Deploy all five Edge Functions: `activate-license`, `check-license`, `admin-create-license`, `admin-list-licenses`, and `admin-revoke-license`.
 5. Set Edge Function secrets: `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, and `NOVA_ADMIN_SECRET`.
 6. NEVER put the service-role key or admin secret in Android, GitHub, or a public website.
@@ -40,7 +40,7 @@ Header: `x-nova-admin-secret: <NOVA_ADMIN_SECRET>`
 ```json
 { "durationDays": 30, "deviceLimit": 1 }
 ```
-The plaintext key is returned once; only its hash is stored.
+For SUPPORT, send `{"tier":"SUPPORT","durationMonths":3,"deviceLimit":1}` to issue exactly three calendar months. USER uses `durationDays`. The plaintext key is returned once; only its hash is stored.
 
 ### List (admin only)
 GET `/functions/v1/admin-list-licenses`
