@@ -22,8 +22,12 @@ Deno.serve(async (req) => {
   }
   try {
     const expected = Deno.env.get("NOVA_DEVELOPER_ACCESS_KEY");
+    if (!expected || expected.trim().length < 8) {
+      return Response.json({ ok: false, reason: "server_not_configured" },
+        { status: 503, headers: corsHeaders });
+    }
     const { accessKey } = await req.json();
-    if (!expected || typeof accessKey !== "string" || accessKey.length < 8 || accessKey.length > 128) {
+    if (typeof accessKey !== "string" || accessKey.trim().length < 8 || accessKey.trim().length > 128) {
       return Response.json({ ok: false, reason: "invalid_key" }, { status: 403, headers: corsHeaders });
     }
     const valid = constantTimeEqual(await digest(accessKey.trim()), await digest(expected.trim()));
