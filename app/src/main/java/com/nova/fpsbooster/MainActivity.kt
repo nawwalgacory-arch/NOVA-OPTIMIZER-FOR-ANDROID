@@ -324,11 +324,11 @@ class MainActivity : Activity() {
     private fun openPrivateDnsSettings() {
         try {
             startActivity(Intent(Settings.ACTION_WIRELESS_SETTINGS))
-        } catch (e: Exception) {
+        } catch (_: Exception) {
             try {
-                startActivity(Intent(Settings.ACTION_WIRELESS_SETTINGS))
+                startActivity(Intent(Settings.ACTION_SETTINGS))
             } catch (_: Exception) {
-                Toast.makeText(this, "Pengaturan jaringan tidak tersedia pada perangkat ini.", Toast.LENGTH_LONG).show()
+                Toast.makeText(this, "Pengaturan Android tidak tersedia pada perangkat ini.", Toast.LENGTH_LONG).show()
             }
         }
     }
