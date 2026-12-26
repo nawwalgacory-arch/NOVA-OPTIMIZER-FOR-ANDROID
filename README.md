@@ -26,7 +26,8 @@ Android-first gaming utility with a landscape black/cyan dashboard.
 ## Current app behavior
 - Game library detects apps marked by Android as games. If Android reports no games, it displays launchable apps as a fallback.
 - Selected app launch action.
-- Status panels do not invent FPS, CPU, GPU, RAM, or thermal measurements.
+- Dashboard reads available/total system RAM and battery temperature from Android when available (snapshot on dashboard open; refresh button reloads them).
+- FPS and CPU/GPU live measurements are not fabricated; they remain unavailable unless supported by a device-specific API.
 
 ## Important Android limitations
 A normal third-party Android app cannot universally force GPU clocks, unlock a game's FPS cap, change another app's rendering pipeline, or safely terminate arbitrary background processes. Actual performance changes depend on device-maker APIs, Android version, game support, and user-granted privileges. The current Optimize action launches the selected app; it does not claim to increase FPS.
