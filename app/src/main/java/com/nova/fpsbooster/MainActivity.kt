@@ -105,7 +105,7 @@ class MainActivity : Activity() {
 
         Shizuku.addRequestPermissionResultListener(shizukuPermissionListener)
         licenseClient = LicenseClient(this)
-        showDashboard()
+        if (intent?.getBooleanExtra(EXTRA_OPEN_CLEANER, false) == true) showCleanerPage() else showDashboard()
     }
 
     override fun onResume() {
@@ -525,6 +525,7 @@ class MainActivity : Activity() {
         addNavButton(nav, "⚡  OPTIMIZE") { showOptimizerPage() }
         addNavButton(nav, "▧  GRAPHICS") { showGraphicsLab() }
         addNavButton(nav, "◆  ADVANCED OPTIMIZE") { showSupportOptimizer() }
+        addNavButton(nav, "🧹  NOVA CLEANER") { showCleanerPage() }
         addNavButton(nav, "⚙  SETTINGS") { showSettingsPage() }
         // Menu Developer/Key Center disembunyikan karena sistem key dihapus.
         nav.addView(View(this), LinearLayout.LayoutParams(1, 0, 1f))
@@ -829,6 +830,51 @@ class MainActivity : Activity() {
         body.addView(about, LinearLayout.LayoutParams(-1, dp(100)).apply { topMargin = dp(2) })
     }
 
+    private fun showCleanerPage() {
+        val body = createSectionPage("NOVA CLEANER", "Pindai dan bersihkan cache milik NOVA dengan aman.")
+        fun cacheBytes(): Long = try {
+            fun sizeOf(file: java.io.File): Long {
+                if (!file.exists()) return 0L
+                if (file.isFile) return file.length()
+                return file.listFiles()?.sumOf { sizeOf(it) } ?: 0L
+            }
+            sizeOf(cacheDir)
+        } catch (_: Exception) { 0L }
+        fun readableSize(bytes: Long): String = when {
+            bytes >= 1024L * 1024L -> String.format(Locale.ROOT, "%.1f MB", bytes / (1024f * 1024f))
+            bytes >= 1024L -> String.format(Locale.ROOT, "%.1f KB", bytes / 1024f)
+            else -> "\$bytes B"
+        }
+        val resultCard = premiumCard()
+        val resultValue = label(readableSize(cacheBytes()), 30f, cyan, true)
+        resultCard.addView(label("CACHE NOVA YANG DAPAT DIBERSIHKAN", 12f, Color.WHITE, true))
+        resultCard.addView(resultValue)
+        resultCard.addView(label("Pembersihan ini hanya menghapus cache internal NOVA. Data game, akun, foto, video, dan file pribadi tidak disentuh.", 11f, Color.LTGRAY))
+        body.addView(resultCard, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(12) })
+        body.addView(button("SCAN AGAIN") {
+            resultValue.text = readableSize(cacheBytes())
+            Toast.makeText(this, "Pemindaian cache NOVA selesai.", Toast.LENGTH_SHORT).show()
+        })
+        body.addView(button("CLEAN NOVA CACHE") {
+            AlertDialog.Builder(this)
+                .setTitle("BERSIHKAN CACHE NOVA?")
+                .setMessage("Hanya cache sementara milik NOVA yang akan dihapus. Data game dan file pribadi tidak akan disentuh.")
+                .setNegativeButton("BATAL", null)
+                .setPositiveButton("BERSIHKAN") { _, _ ->
+                    val before = cacheBytes()
+                    val deleted = try {
+                        cacheDir.listFiles()?.sumOf { file ->
+                            val bytes = if (file.isFile) file.length() else 0L
+                            if (file.deleteRecursively()) bytes else 0L
+                        } ?: 0L
+                    } catch (_: Exception) { 0L }
+                    resultValue.text = readableSize(cacheBytes())
+                    Toast.makeText(this, "Cache NOVA dibersihkan (\${readableSize(maxOf(before, deleted))}).", Toast.LENGTH_LONG).show()
+                }.show()
+        })
+        body.addView(label("BATASAN ANDROID", 11f, cyan, true))
+        body.addView(label("Aplikasi biasa tidak dapat menghapus cache aplikasi lain atau file sistem secara diam-diam. NOVA hanya membersihkan data sementara yang memang dimilikinya.", 11f, Color.LTGRAY))
+    }
     private fun showBatteryPage() {
         val body = createSectionPage("Battery", "Status baterai, pengisian daya, dan suhu perangkat.")
         val battery = registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
@@ -1579,6 +1625,10 @@ class MainActivity : Activity() {
                 "Aktivasi: ${item.optString("activatedAt", "Belum")} • Kedaluwarsa: $expiry"
             container.addView(label(details, 12f, Color.LTGRAY))
         }
+    }
+
+    companion object {
+        const val EXTRA_OPEN_CLEANER = "nova_open_cleaner"
     }
 
     private fun createRandomKey(): String {
