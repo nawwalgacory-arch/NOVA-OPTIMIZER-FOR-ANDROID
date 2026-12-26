@@ -113,12 +113,24 @@ class LicenseClient(private val context: Context) {
         request("check-license", key, callback, saveOnSuccess = false)
     }
 
+    fun retryActivation(callback: (Result) -> Unit) {
+        val key = readKey()
+        if (key.isNullOrBlank()) {
+            callback(Result(false, "not_activated"))
+            return
+        }
+        request("activate-license", key, callback, saveOnSuccess = true)
+    }
+
     private fun request(
         endpoint: String,
         licenseKey: String,
         callback: (Result) -> Unit,
         saveOnSuccess: Boolean
     ) {
+        // Preserve an activation attempt encrypted so a temporary network/server
+        // failure can be retried without asking the user to retype the key.
+        if (saveOnSuccess) saveKey(licenseKey)
         Thread {
             val result = try {
                 val baseUrl = BuildConfig.SUPABASE_URL.trim().trimEnd('/')
