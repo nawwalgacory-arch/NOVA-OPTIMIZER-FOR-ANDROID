@@ -480,6 +480,8 @@ class MainActivity : Activity() {
         addNavButton(nav, "▣  BATTERY") { showBatteryPage() }
         addNavButton(nav, "▥  FPS MONITOR") { showMonitorPage() }
         addNavButton(nav, "⚡  OPTIMIZE") { showOptimizerPage() }
+        addNavButton(nav, "▧  GRAPHICS") { showGraphicsLab() }
+        addNavButton(nav, "◆  ADVANCED OPTIMIZE") { showSupportOptimizer() }
         addNavButton(nav, "⚙  SETTINGS") { showSettingsPage() }
         if (BuildConfig.DEV_EDITION) addNavButton(nav, "◆  DEVELOPER") { showDeveloper() }
         nav.addView(View(this), LinearLayout.LayoutParams(1, 0, 1f))
@@ -643,6 +645,8 @@ class MainActivity : Activity() {
         addNavButton(nav, "▣  BATTERY") { showBatteryPage() }
         addNavButton(nav, "▥  FPS MONITOR") { showMonitorPage() }
         addNavButton(nav, "⚡  OPTIMIZE") { showOptimizerPage() }
+        addNavButton(nav, "▧  GRAPHICS") { showGraphicsLab() }
+        addNavButton(nav, "◆  ADVANCED OPTIMIZE") { showSupportOptimizer() }
         addNavButton(nav, "⚙  SETTINGS") { showSettingsPage() }
         if (BuildConfig.DEV_EDITION) addNavButton(nav, "◆  DEVELOPER") { showDeveloper() }
         nav.addView(View(this), LinearLayout.LayoutParams(1, 0, 1f))
