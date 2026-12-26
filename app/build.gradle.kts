@@ -17,7 +17,6 @@ android {
         versionName = "1.2.0"
         resValue("string", "app_name", "NOVA FPS BOOSTER")
         buildConfigField("Boolean", "DEV_EDITION", "false")
-        buildConfigField("String", "SUPPORT_ACCESS_KEY", "\"\\\"\\\"")
         buildConfigField("String", "SUPABASE_URL", "\"$novaSupabaseUrl\"")
         buildConfigField("String", "SUPABASE_ANON_KEY", "\"$novaSupabaseAnonKey\"")
     }
