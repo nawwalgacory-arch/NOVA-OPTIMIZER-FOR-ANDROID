@@ -122,6 +122,8 @@ class MainActivity : Activity() {
     }
 
     private fun validateSavedLicense() {
+        // DEV builds are standalone and must never be redirected to USER/SUPPORT activation.
+        if (BuildConfig.DEV_EDITION) return
         if (!::licenseClient.isInitialized || licenseValidationInProgress) return
         val tier = licenseClient.activeTier()
         if (tier != "USER" && tier != "SUPPORT") return
@@ -167,7 +169,12 @@ class MainActivity : Activity() {
     }
 
     private fun verifySupportAccess(onValid: () -> Unit) {
-        if (!BuildConfig.DEV_EDITION || licenseClient.activeTier() != "SUPPORT") {
+        // DEV edition includes SUPPORT features without requiring a SUPPORT license.
+        if (BuildConfig.DEV_EDITION) {
+            onValid()
+            return
+        }
+        if (licenseClient.activeTier() != "SUPPORT") {
             showSupportLockedNotice()
             return
         }
