@@ -13,7 +13,7 @@ This is the server-side foundation for license activation. Private secrets stay 
 2. Run `migrations/202612260001_license_system.sql` in the Supabase SQL Editor.
 3. Run the additional migrations `migrations/202612260002_license_revalidation.sql` and `migrations/202612260003_access_tiers.sql`.
 4. Deploy all six Edge Functions: `activate-license`, `check-license`, `verify-developer`, `admin-create-license`, `admin-list-licenses`, and `admin-revoke-license`.
-5. Set Edge Function secrets: `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `NOVA_ADMIN_SECRET`, and `NOVA_DEVELOPER_ACCESS_KEY` (set the Developer access key here; do not put it in the APK).
+5. Set Edge Function secrets: `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, and `NOVA_DEVELOPER_ACCESS_KEY` (set the Developer access key here; do not put it in the APK). Admin create/list/revoke endpoints now require a valid Supabase Auth user whose UUID is enabled in `public.nova_admins`; they do not accept a shared admin secret.
 6. NEVER put the service-role key or admin secret in Android, GitHub, or a public website.
 7. Keep normal JWT verification enabled for `activate-license`, `check-license`, and `verify-developer`. Deploy the three admin functions with JWT verification disabled; they authenticate using the private `x-nova-admin-secret` header.
 8. Add GitHub Actions repository secrets `NOVA_SUPABASE_URL` and `NOVA_SUPABASE_ANON_KEY` to inject the public client configuration into APK builds. For local builds, set the same names in your local `~/.gradle/gradle.properties`. The anon/publishable key is designed for clients; never add the service-role key or admin secret.
@@ -66,3 +66,18 @@ Header: `x-nova-admin-secret: <NOVA_ADMIN_SECRET>`
 - Current Developer/Support keys in the APK remain extractable. This scaffold does not yet migrate those gates; current debug APKs are not production-secure.
 - Add rate limiting, abuse monitoring, authenticated admin access, and an owner-only admin interface before public release.
 - Project creation and secret configuration require the account owner. Never share passwords, service-role keys, or admin secrets in chat.
+
+
+### Configure a Key Center administrator
+
+1. Create the trusted administrator account in Supabase Authentication (email/password).
+2. Copy that account's user UUID from Authentication > Users.
+3. Run this SQL in the Supabase SQL Editor, replacing the UUID:
+   ```sql
+   insert into public.nova_admins (user_id, active)
+   values ('00000000-0000-0000-0000-000000000000', true);
+   ```
+4. In the DEV APK, open Developer access using the server-configured Developer access key, then sign in to Key Center with this Supabase admin email/password.
+5. The server checks both the Auth identity and the active `nova_admins` row before allowing create/list/revoke. Removing the row or setting `active=false` disables admin access.
+
+The app keeps the admin access token only in memory for the current app process; signing in again is required after the app is restarted. Never place the Supabase service-role key, Developer access key, or admin password in the APK or repository.
