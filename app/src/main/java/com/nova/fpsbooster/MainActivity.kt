@@ -385,28 +385,34 @@ class MainActivity : Activity() {
             setOnClickListener { action() }
         }
 
+    private fun addNavButton(nav: LinearLayout, title: String, action: () -> Unit) {
+        val params = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(42))
+        params.bottomMargin = dp(6)
+        nav.addView(button(title, action), params)
+    }
+
     private fun showDashboard() {
         dashboardVisible = true
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             setBackgroundColor(bg)
-            setPadding(12, 12, 12, 12)
+            setPadding(dp(12), dp(12), dp(12), dp(12))
         }
         val nav = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setBackgroundColor(panel)
-            setPadding(8, 8, 8, 8)
+            setPadding(dp(8), dp(8), dp(8), dp(8))
         }
         nav.addView(label("N", 34f, cyan, true))
         nav.addView(label("NOVA\nFPS BOOSTER", 16f, Color.WHITE, true))
-        nav.addView(button("OVERVIEW") { showDashboard() })
-        nav.addView(button("GAME LIBRARY") { showGameLibrary() })
-        nav.addView(button("OPTIMIZER") { showOptimizerPage() })
-        nav.addView(button("MONITOR") { showMonitorPage() })
+        addNavButton(nav, "OVERVIEW") { showDashboard() }
+        addNavButton(nav, "GAME LIBRARY") { showGameLibrary() }
+        addNavButton(nav, "OPTIMIZER") { showOptimizerPage() }
+        addNavButton(nav, "MONITOR") { showMonitorPage() }
         if (BuildConfig.DEV_EDITION) {
-            nav.addView(button("DEVELOPER / KEY CENTER") { showDeveloper() })
+            addNavButton(nav, "KEY CENTER") { showDeveloper() }
         }
-        root.addView(nav, LinearLayout.LayoutParams(210, LinearLayout.LayoutParams.MATCH_PARENT))
+        root.addView(nav, LinearLayout.LayoutParams(dp(210), LinearLayout.LayoutParams.MATCH_PARENT))
 
         val content = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -507,24 +513,24 @@ class MainActivity : Activity() {
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             setBackgroundColor(bg)
-            setPadding(12, 12, 12, 12)
+            setPadding(dp(12), dp(12), dp(12), dp(12))
         }
         val nav = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(8, 8, 8, 8)
+            setPadding(dp(8), dp(8), dp(8), dp(8))
             setBackgroundColor(panel)
         }
         nav.addView(label("N", 34f, cyan, true))
         nav.addView(label("NOVA\nFPS BOOSTER", 15f, Color.WHITE, true))
-        nav.addView(button("OVERVIEW") { showDashboard() })
-        nav.addView(button("GAME LIBRARY") { showGameLibrary() })
-        nav.addView(button("OPTIMIZER") { showOptimizerPage() })
-        nav.addView(button("MONITOR") { showMonitorPage() })
-        if (BuildConfig.DEV_EDITION) nav.addView(button("KEY CENTER") { showDeveloper() })
-        root.addView(nav, LinearLayout.LayoutParams(190, -1))
+        addNavButton(nav, "OVERVIEW") { showDashboard() }
+        addNavButton(nav, "GAME LIBRARY") { showGameLibrary() }
+        addNavButton(nav, "OPTIMIZER") { showOptimizerPage() }
+        addNavButton(nav, "MONITOR") { showMonitorPage() }
+        if (BuildConfig.DEV_EDITION) addNavButton(nav, "KEY CENTER") { showDeveloper() }
+        root.addView(nav, LinearLayout.LayoutParams(dp(190), -1))
         val body = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(18, 12, 12, 12)
+            setPadding(dp(18), dp(12), dp(12), dp(12))
             addView(label(title, 22f, cyan, true))
             addView(label(subtitle, 12f, Color.LTGRAY))
         }
