@@ -6,12 +6,15 @@ import android.content.pm.PackageManager
 import android.graphics.Color
 import android.graphics.Typeface
 import android.os.Bundle
-import android.view.Gravity
+import android.text.InputType
 import android.view.View
 import android.widget.Button
+import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
+import android.widget.Toast
+import java.security.SecureRandom
 
 class MainActivity : Activity() {
     private val bg = Color.rgb(5, 10, 16)
@@ -20,14 +23,16 @@ class MainActivity : Activity() {
     private var selectedPackage: String? = null
     private lateinit var status: TextView
     private lateinit var gameList: LinearLayout
+    private val random = SecureRandom()
+    private var selectedDuration = "7 DAYS"
+    private var deviceLimit = 1
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         window.statusBarColor = bg
         window.navigationBarColor = bg
-        window.decorView.systemUiVisibility =
-            View.SYSTEM_UI_FLAG_FULLSCREEN or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or
-            View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
+        window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_FULLSCREEN or
+            View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
         showDashboard()
     }
 
@@ -65,7 +70,7 @@ class MainActivity : Activity() {
         nav.addView(label("GAME LIBRARY", 13f))
         nav.addView(label("OPTIMIZER", 13f))
         nav.addView(label("MONITOR", 13f))
-        if (BuildConfig.FLAVOR == "dev") {
+        if (BuildConfig.DEV_EDITION) {
             nav.addView(label("DEVELOPER", 13f, cyan, true))
             nav.addView(button("KEY CENTER") { showDeveloper() })
         }
@@ -78,21 +83,20 @@ class MainActivity : Activity() {
         content.addView(label("PERFORMANCE CONTROL CENTER", 22f, cyan, true))
         content.addView(label("ANDROID GAMING • SMART OPTIMIZATION", 12f, Color.LTGRAY))
         val stats = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        listOf("FPS" to "Live monitor*", "CPU" to "Device data*", "RAM" to "Memory status", "THERMAL" to "System status").forEach { (a,b) ->
+        listOf("FPS" to "Not measured", "CPU" to "Device data*", "RAM" to "Memory status", "THERMAL" to "System status").forEach { (a, b) ->
             val card = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
                 setBackgroundColor(panel)
                 addView(label(a, 16f, cyan, true))
                 addView(label(b, 12f, Color.LTGRAY))
             }
-            stats.addView(card, LinearLayout.LayoutParams(0, 90, 1f).apply { setMargins(4,4,4,4) })
+            stats.addView(card, LinearLayout.LayoutParams(0, 90, 1f).apply { setMargins(4, 4, 4, 4) })
         }
         content.addView(stats)
         content.addView(label("SELECT A GAME", 17f, Color.WHITE, true))
         gameList = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        val scroll = ScrollView(this).apply { addView(gameList) }
-        content.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
-        status = label("Choose a game to enable launch and supported optimization.", 12f, cyan)
+        content.addView(ScrollView(this).apply { addView(gameList) }, LinearLayout.LayoutParams(-1, 0, 1f))
+        status = label("Choose a game before optimization.", 12f, cyan)
         content.addView(status)
         content.addView(button("OPTIMIZE  &  LAUNCH SELECTED GAME") { optimizeAndLaunch() })
         root.addView(content, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f))
@@ -102,23 +106,18 @@ class MainActivity : Activity() {
 
     private fun loadGames() {
         gameList.removeAllViews()
-        val pm = packageManager
-        val launchable = pm.getInstalledApplications(PackageManager.GET_META_DATA)
-            .mapNotNull { app ->
-                val launch = pm.getLaunchIntentForPackage(app.packageName)
-                if (launch == null || app.packageName == packageName) null
-                else app to launch
-            }.sortedBy { pm.getApplicationLabel(it.first).toString().lowercase() }
-            .take(60)
+        val launchable = packageManager.getInstalledApplications(PackageManager.GET_META_DATA)
+            .filter { it.packageName != packageName && packageManager.getLaunchIntentForPackage(it.packageName) != null }
+            .sortedBy { packageManager.getApplicationLabel(it).toString().lowercase() }
+            .take(80)
         if (launchable.isEmpty()) gameList.addView(label("No launchable apps found.", 14f))
-        launchable.forEach { (app, _) ->
-            val name = pm.getApplicationLabel(app).toString()
-            val row = button(if (selectedPackage == app.packageName) "✓  $name" else name) {
+        launchable.forEach { app ->
+            val name = packageManager.getApplicationLabel(app).toString()
+            gameList.addView(button(if (selectedPackage == app.packageName) "✓  $name" else name) {
                 selectedPackage = app.packageName
                 status.text = "Selected: $name"
                 loadGames()
-            }
-            gameList.addView(row)
+            })
         }
     }
 
@@ -128,9 +127,7 @@ class MainActivity : Activity() {
             status.text = "Select a game first."
             return
         }
-        // Android does not grant ordinary apps authority to force GPU clocks,
-        // unlock FPS, kill other apps, or change another game's render settings.
-        status.text = "Applying safe app-side preparation. Opening selected game…"
+        status.text = "Preparing supported app-side settings. Launching…"
         val launch = packageManager.getLaunchIntentForPackage(pkg)
         if (launch != null) {
             launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
@@ -139,40 +136,66 @@ class MainActivity : Activity() {
     }
 
     private fun showDeveloper() {
-        val input = android.widget.EditText(this).apply {
+        val input = EditText(this).apply {
             hint = "Developer access key"
             setSingleLine(true)
             setTextColor(Color.WHITE)
             setHintTextColor(Color.GRAY)
         }
-        val box = LinearLayout(this).apply {
+        val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(24,24,24,24)
-            setBackgroundColor(panel)
-            addView(label("DEVELOPER ACCESS", 20f, cyan, true))
+            setPadding(24, 24, 24, 24)
+            setBackgroundColor(bg)
+            addView(label("DEVELOPER ACCESS", 22f, cyan, true))
             addView(input)
-            addView(button("UNLOCK") {
-                if (input.text.toString() == "DEVELOPER_NOVA_BOOSTER") showKeyCenter()
-                else status.text = "Invalid developer key."
+            addView(button("UNLOCK DEVELOPER TOOLS") {
+                if (BuildConfig.DEV_EDITION && input.text.toString() == BuildConfig.DEV_ACCESS_KEY) {
+                    showKeyCenter()
+                } else Toast.makeText(this@MainActivity, "Developer key tidak valid.", Toast.LENGTH_SHORT).show()
             })
+            addView(button("BACK") { showDashboard() })
         }
-        setContentView(box)
+        setContentView(root)
     }
 
     private fun showKeyCenter() {
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(24,24,24,24)
+            setPadding(24, 24, 24, 24)
             setBackgroundColor(bg)
         }
-        root.addView(label("LICENSE KEY CENTER", 24f, cyan, true))
-        root.addView(label("Prototype screen only. Production license issuance needs a secure server.", 14f))
+        root.addView(label("DEVELOPER • LICENSE KEY CENTER", 22f, cyan, true))
+        root.addView(label("Pilih masa berlaku. Masa aktif dimulai saat aktivasi pertama di server.", 14f))
         listOf("1 DAY", "7 DAYS", "1 MONTH", "1 YEAR").forEach { duration ->
-            root.addView(button("GENERATE $duration KEY") {
-                status.text = "Key generation requires the license server."
+            root.addView(button(if (selectedDuration == duration) "✓ $duration" else duration) {
+                selectedDuration = duration
+                showKeyCenter()
             })
         }
+        val limitInput = EditText(this).apply {
+            hint = "Batas perangkat (default 1)"
+            inputType = InputType.TYPE_CLASS_NUMBER
+            setText(deviceLimit.toString())
+            setTextColor(Color.WHITE)
+            setHintTextColor(Color.GRAY)
+        }
+        root.addView(limitInput)
+        root.addView(button("GENERATE RANDOM LICENSE KEY") {
+            deviceLimit = limitInput.text.toString().toIntOrNull()?.coerceIn(1, 100) ?: 1
+            val key = createRandomKey()
+            root.addView(label("KEY: $key\nDurasi: $selectedDuration\nBatas perangkat: $deviceLimit\n\nDEMO: belum aktif dan belum divalidasi server.", 15f, cyan, true))
+            Toast.makeText(this, "Key demo dibuat. Belum berlaku untuk aktivasi user.", Toast.LENGTH_LONG).show()
+        })
+        root.addView(label("Generator ini demo lokal. Aktivasi pertama, expiry, batas perangkat, daftar key aktif, dan revoke perlu backend aman.", 12f, Color.LTGRAY))
         root.addView(button("BACK") { showDashboard() })
-        setContentView(root)
+        setContentView(ScrollView(this).apply { addView(root) })
+    }
+
+    private fun createRandomKey(): String {
+        val alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
+        val bytes = ByteArray(20)
+        random.nextBytes(bytes)
+        return bytes.map { alphabet[(it.toInt() and 0xff) % alphabet.length] }
+            .joinToString("").chunked(5).joinToString("-")
     }
 }
