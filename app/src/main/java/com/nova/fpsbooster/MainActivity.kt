@@ -153,7 +153,7 @@ class MainActivity : Activity() {
 
     private fun verifySupportAccess(onValid: () -> Unit) {
         if (!BuildConfig.DEV_EDITION || licenseClient.activeTier() != "SUPPORT") {
-            showDashboard()
+            showSupportLockedNotice()
             return
         }
         licenseClient.revalidate { result ->
@@ -480,8 +480,13 @@ class MainActivity : Activity() {
         addNavButton(nav, "▣  BATTERY") { showBatteryPage() }
         addNavButton(nav, "▥  FPS MONITOR") { showMonitorPage() }
         addNavButton(nav, "⚡  OPTIMIZE") { showOptimizerPage() }
-        addNavButton(nav, "▧  GRAPHICS") { showGraphicsLab() }
-        addNavButton(nav, "◆  ADVANCED OPTIMIZE") { showSupportOptimizer() }
+        if (BuildConfig.DEV_EDITION) {
+            addNavButton(nav, "▧  GRAPHICS") { showGraphicsLab() }
+            addNavButton(nav, "◆  ADVANCED OPTIMIZE") { showSupportOptimizer() }
+        } else {
+            addNavButton(nav, "🔒  GRAPHICS") { showSupportLockedNotice() }
+            addNavButton(nav, "🔒  ADVANCED OPTIMIZE") { showSupportLockedNotice() }
+        }
         addNavButton(nav, "⚙  SETTINGS") { showSettingsPage() }
         if (BuildConfig.DEV_EDITION) addNavButton(nav, "◆  DEVELOPER") { showDeveloper() }
         nav.addView(View(this), LinearLayout.LayoutParams(1, 0, 1f))
@@ -645,8 +650,13 @@ class MainActivity : Activity() {
         addNavButton(nav, "▣  BATTERY") { showBatteryPage() }
         addNavButton(nav, "▥  FPS MONITOR") { showMonitorPage() }
         addNavButton(nav, "⚡  OPTIMIZE") { showOptimizerPage() }
-        addNavButton(nav, "▧  GRAPHICS") { showGraphicsLab() }
-        addNavButton(nav, "◆  ADVANCED OPTIMIZE") { showSupportOptimizer() }
+        if (BuildConfig.DEV_EDITION) {
+            addNavButton(nav, "▧  GRAPHICS") { showGraphicsLab() }
+            addNavButton(nav, "◆  ADVANCED OPTIMIZE") { showSupportOptimizer() }
+        } else {
+            addNavButton(nav, "🔒  GRAPHICS") { showSupportLockedNotice() }
+            addNavButton(nav, "🔒  ADVANCED OPTIMIZE") { showSupportLockedNotice() }
+        }
         addNavButton(nav, "⚙  SETTINGS") { showSettingsPage() }
         if (BuildConfig.DEV_EDITION) addNavButton(nav, "◆  DEVELOPER") { showDeveloper() }
         nav.addView(View(this), LinearLayout.LayoutParams(1, 0, 1f))
@@ -1182,6 +1192,14 @@ class MainActivity : Activity() {
         showLicenseActivation("SUPPORT")
     }
 
+    private fun showSupportLockedNotice() {
+        android.app.AlertDialog.Builder(this)
+            .setTitle("Fitur Terkunci")
+            .setMessage("GRAPHICS dan ADVANCED OPTIMIZE tersedia untuk edisi SUPPORT dan DEV. Aktifkan akses SUPPORT untuk membuka kedua fitur ini.")
+            .setPositiveButton("MENGERTI", null)
+            .show()
+    }
+
     private fun showSupportCenter() {
         verifySupportAccess { renderSupportCenter() }
     }
@@ -1217,27 +1235,40 @@ class MainActivity : Activity() {
         val prefs = getSharedPreferences("nova_support_access", MODE_PRIVATE)
         val selected = prefs.getString("optimizer_profile", "SMART") ?: "SMART"
         val descriptions = mapOf(
-            "SMART" to "Profil seimbang untuk penggunaan harian dan pengelolaan aplikasi.",
-            "PERFORMANCE" to "Prioritaskan game, tutup aktivitas yang tidak diperlukan secara manual, dan gunakan mode performa bawaan perangkat bila tersedia.",
-            "EXTREME" to "Profil rekomendasi agresif. Perhatikan suhu dan konsumsi baterai; tidak memaksa clock CPU/GPU."
+            "SMART" to "Menjaga keseimbangan performa, suhu, dan konsumsi baterai untuk sesi bermain harian.",
+            "PERFORMANCE" to "Memprioritaskan pengalaman bermain. Gunakan mode performa bawaan perangkat jika tersedia.",
+            "EXTREME" to "Profil rekomendasi paling agresif. Pantau suhu dan baterai selama bermain."
         )
-        val root = LinearLayout(this).apply {
+        val body = createSectionPage("ADVANCED OPTIMIZE", "Pilih profil optimasi lanjutan NOVA.")
+        val content = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(24), dp(24), dp(24), dp(24))
-            setBackgroundColor(bg)
-            addView(label("SUPPORT • ADVANCED OPTIMIZER", 22f, cyan, true))
-            addView(label("Pilih profil optimasi", 15f, Color.WHITE, true))
+            setPadding(0, dp(4), 0, dp(12))
         }
+        content.addView(premiumCard().apply {
+            addView(sectionCaption("NOVA PERFORMANCE ENGINE"))
+            addView(label("ADVANCED OPTIMIZER", 22f, Color.WHITE, true))
+            addView(label("Atur profil sesuai kebutuhan bermain. Profil hanya menjalankan tindakan yang didukung Android dan perangkat.", 12f, Color.LTGRAY))
+            addView(label("ACTIVE PROFILE  •  $selected", 13f, cyan, true))
+        }, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(12) })
         listOf("SMART", "PERFORMANCE", "EXTREME").forEach { profile ->
-            root.addView(button(if (selected == profile) "✓ $profile" else profile) {
-                prefs.edit().putString("optimizer_profile", profile).apply()
-                showSupportOptimizer()
-            })
+            val active = selected == profile
+            content.addView(premiumCard().apply {
+                addView(label(if (active) "✓  $profile  •  SELECTED" else profile, 16f, if (active) cyan else Color.WHITE, true))
+                addView(label(descriptions[profile]!!, 12f, Color.LTGRAY))
+                addView(button(if (active) "PROFILE ACTIVE" else "SELECT PROFILE") {
+                    prefs.edit().putString("optimizer_profile", profile).apply()
+                    renderSupportOptimizer()
+                }.apply {
+                    isEnabled = !active
+                    alpha = if (active) 0.65f else 1f
+                })
+            }, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(10) })
         }
-        root.addView(label(descriptions[selected] ?: descriptions["SMART"]!!, 14f, Color.LTGRAY))
-        root.addView(label("Status: profil tersimpan. Tindakan sistem yang tidak diizinkan Android tidak akan dijalankan.", 12f, cyan))
-        root.addView(button("BACK") { showSupportCenter() })
-        setContentView(root)
+        content.addView(label("SYSTEM LIMITATION", 11f, cyan, true))
+        content.addView(label("NOVA tidak meng-overclock CPU/GPU, memaksa FPS, atau menutup proses sistem secara diam-diam. Hasil bergantung pada izin, versi Android, dan dukungan perangkat.", 12f, Color.LTGRAY))
+        content.addView(button("BACK TO DASHBOARD") { showDashboard() })
+        body.addView(ScrollView(this).apply { isFillViewport = true; addView(content) },
+            LinearLayout.LayoutParams(-1, 0, 1f))
     }
 
     private fun showGraphicsLab() {
@@ -1249,28 +1280,41 @@ class MainActivity : Activity() {
         val selected = prefs.getString("graphics_profile", "STANDARD") ?: "STANDARD"
         val profiles = listOf("STANDARD", "VIVID", "HD", "ULTRA")
         val details = mapOf(
-            "STANDARD" to "Tampilan standar dan kompatibilitas paling luas.",
-            "VIVID" to "Rekomendasi warna lebih hidup. Hasil bergantung pada pengaturan layar/game.",
-            "HD" to "Preset rekomendasi resolusi dan kualitas tekstur tinggi jika tersedia di dalam game.",
-            "ULTRA" to "Preset rekomendasi kualitas tertinggi jika didukung game dan perangkat. Dapat meningkatkan panas dan konsumsi baterai."
+            "STANDARD" to "Tampilan standar dengan kompatibilitas paling luas.",
+            "VIVID" to "Preset rekomendasi warna lebih hidup. Hasil bergantung pada layar dan pengaturan game.",
+            "HD" to "Rekomendasi kualitas resolusi dan tekstur tinggi jika opsi tersedia di dalam game.",
+            "ULTRA" to "Rekomendasi kualitas tertinggi jika didukung game dan perangkat. Dapat meningkatkan suhu dan konsumsi baterai."
         )
-        val root = LinearLayout(this).apply {
+        val body = createSectionPage("GRAPHICS", "Graphics profile dan rekomendasi kualitas visual.")
+        val content = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(24), dp(24), dp(24), dp(24))
-            setBackgroundColor(bg)
-            addView(label("SUPPORT • GRAPHICS UNLOCK CENTER", 22f, cyan, true))
-            addView(label("Pilih preset grafis", 15f, Color.WHITE, true))
+            setPadding(0, dp(4), 0, dp(12))
         }
+        content.addView(premiumCard().apply {
+            addView(sectionCaption("NOVA GRAPHICS CONTROL"))
+            addView(label("GRAPHICS UNLOCK CENTER", 21f, Color.WHITE, true))
+            addView(label("Pilih preset visual untuk dijadikan panduan pengaturan game.", 12f, Color.LTGRAY))
+            addView(label("CURRENT PRESET  •  $selected", 13f, cyan, true))
+        }, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(12) })
         profiles.forEach { profile ->
-            root.addView(button(if (selected == profile) "✓ $profile" else profile) {
-                prefs.edit().putString("graphics_profile", profile).apply()
-                showGraphicsLab()
-            })
+            val active = selected == profile
+            content.addView(premiumCard().apply {
+                addView(label(if (active) "✓  $profile  •  SELECTED" else profile, 16f, if (active) cyan else Color.WHITE, true))
+                addView(label(details[profile]!!, 12f, Color.LTGRAY))
+                addView(button(if (active) "PRESET ACTIVE" else "APPLY PRESET") {
+                    prefs.edit().putString("graphics_profile", profile).apply()
+                    renderGraphicsLab()
+                }.apply {
+                    isEnabled = !active
+                    alpha = if (active) 0.65f else 1f
+                })
+            }, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(10) })
         }
-        root.addView(label(details[selected] ?: details["STANDARD"]!!, 14f, Color.LTGRAY))
-        root.addView(label("Preset ini menyimpan pilihan dan panduan. Aplikasi tidak dapat membuka opsi grafis tersembunyi atau memaksa game lain berjalan pada HD/Ultra tanpa dukungan resmi game/GPU.", 12f, Color.LTGRAY))
-        root.addView(button("BACK") { showSupportCenter() })
-        setContentView(ScrollView(this).apply { addView(root) })
+        content.addView(label("IMPORTANT", 11f, cyan, true))
+        content.addView(label("Preset ini menyimpan pilihan dan panduan. NOVA tidak dapat memaksa game lain membuka opsi grafis tersembunyi atau menjalankan resolusi/FPS di luar dukungan resmi game dan GPU.", 12f, Color.LTGRAY))
+        content.addView(button("BACK TO DASHBOARD") { showDashboard() })
+        body.addView(ScrollView(this).apply { isFillViewport = true; addView(content) },
+            LinearLayout.LayoutParams(-1, 0, 1f))
     }
 
     private fun showKeyCenter() {
