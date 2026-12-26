@@ -64,6 +64,32 @@ class MainActivity : Activity() {
     private var licenseValidationInProgress = false
     private var dashboardVisible = false
     private var settingsPageVisible = false
+    private var homeCpuGauge: CircularGaugeView? = null
+    private var homeGpuGauge: CircularGaugeView? = null
+    private var homeFpsValue: TextView? = null
+    private val homeMetricHandler = Handler(Looper.getMainLooper())
+    private val homeMetricBusy = java.util.concurrent.atomic.AtomicBoolean(false)
+    private val homeMetricRefresh = object : Runnable {
+        override fun run() {
+            if (!dashboardVisible || isFinishing) return
+            if (homeMetricBusy.compareAndSet(false, true)) {
+                Thread {
+                    val cpu = readCpuUsagePercent()
+                    val gpu = readGpuUsagePercent()
+                    val fps = selectedPackage?.let { readGameFpsForDashboard(it) }
+                    homeMetricHandler.post {
+                        if (dashboardVisible) {
+                            homeCpuGauge?.setSample(cpu)
+                            homeGpuGauge?.setSample(gpu)
+                            homeFpsValue?.text = fps?.let { "$it FPS" } ?: "MENUNGGU GAME / SUMBER FPS"
+                        }
+                        homeMetricBusy.set(false)
+                    }
+                }.start()
+            }
+            homeMetricHandler.postDelayed(this, 2500L)
+        }
+    }
     private val shizukuPermissionRequestCode = 7302
     private val shizukuPermissionListener = Shizuku.OnRequestPermissionResultListener { requestCode, grantResult ->
         if (requestCode == shizukuPermissionRequestCode) {
@@ -287,9 +313,14 @@ class MainActivity : Activity() {
     private inner class CircularGaugeView(
         context: Context,
         private val caption: String,
-        private val percent: Int?,
-        private val valueText: String
+        private var percent: Int?,
+        private var valueText: String
     ) : View(context) {
+        fun setSample(value: Int?) {
+            percent = value?.coerceIn(0, 100)
+            valueText = value?.let { "$it%" } ?: "N/A"
+            invalidate()
+        }
         private val trackPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             style = Paint.Style.STROKE
             strokeCap = Paint.Cap.ROUND
@@ -479,18 +510,51 @@ class MainActivity : Activity() {
     private fun readGpuUsagePercent(): Int? {
         val command = "if [ -r /sys/class/kgsl/kgsl-3d0/gpubusy ]; then cat /sys/class/kgsl/kgsl-3d0/gpubusy; else for d in /sys/class/devfreq/*gpu* /sys/class/devfreq/*mali*; do if [ -r \"\$d/busy_time\" ] && [ -r \"\$d/total_time\" ]; then cat \"\$d/busy_time\"; cat \"\$d/total_time\"; break; fi; done; fi"
         fun counters(): LongArray? {
-            val output = readDashboardShell(command) ?: return null
+            val output = readDashboardShell(command) ?: run {
+                // Fallback: some Android vendors expose GPU counters readable by the app UID.
+                val paths = listOf("/sys/class/kgsl/kgsl-3d0/gpubusy")
+                for (path in paths) {
+                    try {
+                        val values = java.io.File(path).readText().trim().split(Regex("\\s+")).mapNotNull { it.toLongOrNull() }
+                        if (values.size >= 2) return longArrayOf(values[values.size - 2], values.last())
+                    } catch (_: Exception) { }
+                }
+                return null
+            }
             val values = Regex("\\d+").findAll(output).mapNotNull { it.value.toLongOrNull() }.toList()
             return if (values.size >= 2) longArrayOf(values[values.size - 2], values[values.size - 1]) else null
         }
         val first = counters() ?: return null
         return try {
-            Thread.sleep(250L)
+            Thread.sleep(300L)
             val second = counters() ?: return null
             val busy = second[0] - first[0]
             val total = second[1] - first[1]
             if (busy < 0L || total <= 0L) null else ((busy * 100L) / total).toInt().coerceIn(0, 100)
         } catch (_: Exception) { null }
+    }
+
+    private fun readGameFpsForDashboard(packageName: String): Int? {
+        if (!shizukuIsOn()) return null
+        val layers = readDashboardShell("dumpsys SurfaceFlinger --list")?.lineSequence()
+            ?.map { it.trim() }
+            ?.filter { it.isNotEmpty() && it.contains(packageName, ignoreCase = true) }
+            ?.take(6)?.toList() ?: return null
+        for (layer in layers) {
+            val safeLayer = layer.replace("'", "'\\''")
+            val output = readDashboardShell("dumpsys SurfaceFlinger --latency '$safeLayer'") ?: continue
+            val times = output.lineSequence().mapNotNull { line ->
+                line.trim().split(Regex("\\s+")).mapNotNull { it.toLongOrNull() }.getOrNull(1)?.takeIf { it > 0L }
+            }.distinct().toList().takeLast(60)
+            if (times.size >= 2) {
+                val elapsed = times.last() - times.first()
+                if (elapsed > 0L) {
+                    val fps = (((times.size - 1) * 1_000_000_000.0) / elapsed).toInt()
+                    if (fps in 1..240) return fps
+                }
+            }
+        }
+        return null
     }
 
     private fun label(text: String, size: Float, color: Int = Color.WHITE, bold: Boolean = false): TextView =
@@ -665,10 +729,14 @@ class MainActivity : Activity() {
         }
         val cpuPercent = readCpuUsagePercent()
         val gpuPercent = readGpuUsagePercent()
-        gauges.addView(gaugeCard("CPU", cpuPercent, cpuPercent?.let { "$it%" } ?: "N/A",
-            if (cpuPercent != null) "Penggunaan sistem saat ini" else "Data CPU belum terbaca"), cardParams)
-        gauges.addView(gaugeCard("GPU", gpuPercent, gpuPercent?.let { "$it%" } ?: "N/A",
-            if (gpuPercent != null) "Penggunaan GPU aktual" else "Driver/izin GPU belum tersedia"),
+        val cpuCard = gaugeCard("CPU", cpuPercent, cpuPercent?.let { "$it%" } ?: "N/A",
+            if (cpuPercent != null) "Penggunaan sistem aktual" else "Membaca sensor CPU…")
+        val gpuCard = gaugeCard("GPU", gpuPercent, gpuPercent?.let { "$it%" } ?: "N/A",
+            if (gpuPercent != null) "Penggunaan GPU aktual" else "Menunggu akses driver GPU")
+        homeCpuGauge = cpuCard.getChildAt(1) as? CircularGaugeView
+        homeGpuGauge = gpuCard.getChildAt(1) as? CircularGaugeView
+        gauges.addView(cpuCard, cardParams)
+        gauges.addView(gpuCard,
             LinearLayout.LayoutParams(0, dp(154), 1f).apply { marginStart = dp(5); marginEnd = dp(5) })
         gauges.addView(gaugeCard("RAM", ramUsedPercent, "$ramUsedPercent%", "$availableRamMb MB tersedia"),
             LinearLayout.LayoutParams(0, dp(154), 1f).apply { marginStart = dp(5); marginEnd = dp(5) })
@@ -689,7 +757,9 @@ class MainActivity : Activity() {
                 setStroke(dp(1), Color.rgb(27, 48, 63))
             }
             addView(label("Performance Monitor", 16f, Color.WHITE, true))
-            addView(label("FPS history • actual data only when available", 10f, Color.LTGRAY))
+            addView(label("FPS aktual game • pembaruan otomatis", 10f, Color.LTGRAY))
+            homeFpsValue = label("MENUNGGU GAME / SUMBER FPS", 13f, cyan, true)
+            addView(homeFpsValue)
             addView(FpsGraphView(this@MainActivity),
                 LinearLayout.LayoutParams(-1, 0, 1f))
         }
@@ -741,9 +811,16 @@ class MainActivity : Activity() {
         }
         root.addView(scroll, LinearLayout.LayoutParams(0, -1, 1f))
         setContentView(root)
+        homeMetricHandler.removeCallbacks(homeMetricRefresh)
+        homeMetricHandler.postDelayed(homeMetricRefresh, 250L)
     }
 
     private fun createSectionPage(title: String, subtitle: String): LinearLayout {
+        dashboardVisible = false
+        homeMetricHandler.removeCallbacks(homeMetricRefresh)
+        homeCpuGauge = null
+        homeGpuGauge = null
+        homeFpsValue = null
         settingsPageVisible = false
         val root = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setBackgroundColor(bg); setPadding(dp(10), dp(10), dp(10), dp(10)) }
         val nav = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(8), dp(12), dp(8), dp(12)); background = GradientDrawable().apply { setColor(Color.rgb(5, 12, 22)); cornerRadius = dp(16).toFloat(); setStroke(dp(1), Color.rgb(20, 67, 105)) } }
@@ -934,50 +1011,34 @@ class MainActivity : Activity() {
         }.apply { isEnabled = !shizukuReady })
         body.addView(button("BERSIHKAN CACHE SISTEM (SHIZUKU)") {
             if (!shizukuIsOn()) {
-                Toast.makeText(this, "Aktifkan layanan Shizuku dan berikan izin NOVA terlebih dahulu.", Toast.LENGTH_LONG).show()
+                Toast.makeText(this, "Shizuku belum aktif. Aktifkan sekali melalui Settings untuk memakai SYSTEM CLEAN.", Toast.LENGTH_LONG).show()
             } else {
-                AlertDialog.Builder(this)
-                    .setTitle("BERSIHKAN CACHE APLIKASI?")
-                    .setMessage("Android akan memangkas cache aplikasi yang dianggap aman hingga target ruang kosong 512 MB. Data game, akun, foto, video, dan dokumen tidak akan dihapus. Aplikasi mungkin memuat ulang data sementara setelah cache dibuang.")
-                    .setNegativeButton("BATAL", null)
-                    .setPositiveButton("LANJUTKAN") { _, _ ->
-                        Toast.makeText(this, "NOVA sedang meminta Android membersihkan cache…", Toast.LENGTH_SHORT).show()
-                        Thread {
-                            val output = readDashboardShell("echo NOVA_BEFORE; df -k /data; pm trim-caches 512M; echo NOVA_TRIM_EXIT:\$?; echo NOVA_AFTER; df -k /data")
-                            val exitCode = output?.let { Regex("NOVA_TRIM_EXIT:(\\d+)").find(it)?.groupValues?.getOrNull(1)?.toIntOrNull() }
-                            fun availableKb(marker: String): Long? {
-                                val section = output?.substringAfter(marker, "") ?: return null
-                                return section.lineSequence().map { it.trim().split(Regex("\\s+")) }
-                                    .firstNotNullOfOrNull { parts ->
-                                        if (parts.lastOrNull() == "/data") parts.getOrNull(3)?.toLongOrNull() else null
-                                    }
-                            }
-                            val before = availableKb("NOVA_BEFORE")
-                            val after = availableKb("NOVA_AFTER")
-                            val freed = if (before != null && after != null) ((after - before).coerceAtLeast(0L) * 1024L) else 0L
-                            runOnUiThread {
-                                if (exitCode == 0) {
-                                    Toast.makeText(this, "Pembersihan Android selesai. Ruang kosong bertambah " + readableSize(freed) + ".", Toast.LENGTH_LONG).show()
-                                } else {
-                                    Toast.makeText(this, "Pembersihan gagal atau tidak didukung perangkat. Periksa status Shizuku.", Toast.LENGTH_LONG).show()
-                                }
-                            }
-                        }.start()
-                    }.show()
+                Toast.makeText(this, "NOVA sedang meminta Android membersihkan cache…", Toast.LENGTH_SHORT).show()
+                Thread {
+                    val output = readDashboardShell("echo NOVA_BEFORE; df -k /data; pm trim-caches 512M; echo NOVA_TRIM_EXIT:\$?; echo NOVA_AFTER; df -k /data")
+                    val exitCode = output?.let { Regex("NOVA_TRIM_EXIT:(\\d+)").find(it)?.groupValues?.getOrNull(1)?.toIntOrNull() }
+                    fun availableKb(marker: String): Long? {
+                        val section = output?.substringAfter(marker, "") ?: return null
+                        return section.lineSequence().map { it.trim().split(Regex("\\s+")) }
+                            .firstNotNullOfOrNull { parts -> if (parts.lastOrNull() == "/data") parts.getOrNull(3)?.toLongOrNull() else null }
+                    }
+                    val before = availableKb("NOVA_BEFORE")
+                    val after = availableKb("NOVA_AFTER")
+                    val freed = if (before != null && after != null) ((after - before).coerceAtLeast(0L) * 1024L) else 0L
+                    runOnUiThread {
+                        val message = if (exitCode == 0) "SYSTEM CLEAN selesai. Ruang kosong bertambah " + readableSize(freed) + "."
+                            else "SYSTEM CLEAN gagal. Periksa koneksi layanan Shizuku."
+                        Toast.makeText(this, message, Toast.LENGTH_LONG).show()
+                    }
+                }.start()
             }
         }.apply { isEnabled = shizukuReady })
         body.addView(button("BERSIHKAN CACHE NOVA") {
-            AlertDialog.Builder(this)
-                .setTitle("BERSIHKAN CACHE NOVA?")
-                .setMessage("Hanya cache sementara milik NOVA yang akan dihapus.")
-                .setNegativeButton("BATAL", null)
-                .setPositiveButton("BERSIHKAN") { _, _ ->
-                    val before = cacheBytes()
-                    try { cacheDir.listFiles()?.forEach { it.deleteRecursively() } } catch (_: Exception) { }
-                    val deleted = (before - cacheBytes()).coerceAtLeast(0L)
-                    resultValue.text = readableSize(cacheBytes())
-                    Toast.makeText(this, "Cache NOVA dibersihkan (" + readableSize(deleted) + ").", Toast.LENGTH_LONG).show()
-                }.show()
+            val before = cacheBytes()
+            try { cacheDir.listFiles()?.forEach { it.deleteRecursively() } } catch (_: Exception) { }
+            val deleted = (before - cacheBytes()).coerceAtLeast(0L)
+            resultValue.text = readableSize(cacheBytes())
+            Toast.makeText(this, "Cache NOVA dibersihkan (" + readableSize(deleted) + ").", Toast.LENGTH_LONG).show()
         })
         body.addView(label("CATATAN", 11f, cyan, true))
         body.addView(label("Jika Shizuku tidak tersedia, pembersihan sistem tidak dijalankan dan NOVA tetap menyediakan pembersihan cache internal. Hasil ruang kosong diukur dari partisi /data; angka dapat 0 MB bila Android tidak menemukan cache yang aman untuk dibuang.", 11f, Color.LTGRAY))
