@@ -919,6 +919,7 @@ class MainActivity : Activity() {
             } else if (autoBoostEnabled) {
                 optimizeAndLaunch()
             } else {
+                if (getSharedPreferences("nova_ui_preferences", MODE_PRIVATE).getBoolean("floating_panel_enabled", false)) startFloatingPanel()
                 val launchIntent = packageManager.getLaunchIntentForPackage(pkg)
                 if (launchIntent != null) startActivity(launchIntent)
                 else Toast.makeText(this, "Aplikasi ini tidak dapat dibuka.", Toast.LENGTH_LONG).show()
