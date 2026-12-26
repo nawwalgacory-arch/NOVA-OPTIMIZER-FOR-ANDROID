@@ -385,7 +385,13 @@ class FloatingPanelService : Service() {
 
     private fun runShizukuCommand(command: String): String? {
         val process = try {
-            Shizuku.newProcess(arrayOf("sh", "-c", command), null, null)
+            // Shizuku API 13.1.5 marks newProcess private/deprecated; invoke it reflectively
+            // while keeping the dependency version pinned. Prefer a UserService migration later.
+            val method = Shizuku::class.java.getDeclaredMethod(
+                "newProcess", Array<String>::class.java, Array<String>::class.java, String::class.java
+            )
+            method.isAccessible = true
+            method.invoke(null, arrayOf("sh", "-c", command), null, null) as Process
         } catch (_: Exception) {
             return null
         }
