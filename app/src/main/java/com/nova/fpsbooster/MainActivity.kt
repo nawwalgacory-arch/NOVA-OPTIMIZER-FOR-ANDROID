@@ -140,8 +140,12 @@ class MainActivity : Activity() {
     }
 
     private fun showDeveloper() {
+        if (!BuildConfig.DEV_EDITION) {
+            showDashboard()
+            return
+        }
         val input = EditText(this).apply {
-            hint = "Developer access key"
+            hint = "Developer or Support access key"
             setSingleLine(true)
             setTextColor(Color.WHITE)
             setHintTextColor(Color.GRAY)
@@ -150,9 +154,10 @@ class MainActivity : Activity() {
             orientation = LinearLayout.VERTICAL
             setPadding(24, 24, 24, 24)
             setBackgroundColor(bg)
-            addView(label("DEVELOPER ACCESS", 22f, cyan, true))
+            addView(label("SPECIAL ACCESS", 22f, cyan, true))
+            addView(label("Developer key opens Key Center. Support key opens Advanced Optimizer and Graphics Unlock Center.", 13f, Color.LTGRAY))
             addView(input)
-            addView(button("UNLOCK DEVELOPER TOOLS") {
+            addView(button("UNLOCK SYSTEM") {
                 val enteredKey = input.text.toString().trim()
                 when {
                     BuildConfig.DEV_EDITION && enteredKey == BuildConfig.DEV_ACCESS_KEY -> showKeyCenter()
@@ -166,6 +171,10 @@ class MainActivity : Activity() {
     }
 
     private fun activateSupportAccess() {
+        if (!BuildConfig.DEV_EDITION) {
+            showDashboard()
+            return
+        }
         val prefs = getSharedPreferences("nova_support_access", MODE_PRIVATE)
         var expiresAt = prefs.getLong("expires_at", 0L)
         if (expiresAt == 0L) {
@@ -185,6 +194,10 @@ class MainActivity : Activity() {
     }
 
     private fun showSupportCenter(expiresAt: Long) {
+        if (!BuildConfig.DEV_EDITION || System.currentTimeMillis() >= expiresAt) {
+            showDashboard()
+            return
+        }
         val formatter = SimpleDateFormat("dd MMMM yyyy, HH:mm", Locale.getDefault())
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -205,6 +218,10 @@ class MainActivity : Activity() {
     }
 
     private fun showSupportOptimizer() {
+        if (!BuildConfig.DEV_EDITION || !hasActiveSupportAccess()) {
+            showDashboard()
+            return
+        }
         val prefs = getSharedPreferences("nova_support_access", MODE_PRIVATE)
         val selected = prefs.getString("optimizer_profile", "SMART") ?: "SMART"
         val descriptions = mapOf(
@@ -232,6 +249,10 @@ class MainActivity : Activity() {
     }
 
     private fun showGraphicsLab() {
+        if (!BuildConfig.DEV_EDITION || !hasActiveSupportAccess()) {
+            showDashboard()
+            return
+        }
         val prefs = getSharedPreferences("nova_support_access", MODE_PRIVATE)
         val selected = prefs.getString("graphics_profile", "STANDARD") ?: "STANDARD"
         val profiles = listOf("STANDARD", "VIVID", "HD", "ULTRA")
@@ -260,7 +281,17 @@ class MainActivity : Activity() {
         setContentView(ScrollView(this).apply { addView(root) })
     }
 
+    private fun hasActiveSupportAccess(): Boolean {
+        val expiresAt = getSharedPreferences("nova_support_access", MODE_PRIVATE)
+            .getLong("expires_at", 0L)
+        return expiresAt > System.currentTimeMillis()
+    }
+
     private fun showKeyCenter() {
+        if (!BuildConfig.DEV_EDITION) {
+            showDashboard()
+            return
+        }
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(24, 24, 24, 24)
