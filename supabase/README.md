@@ -12,8 +12,8 @@ This is the server-side foundation for license activation. Private secrets stay 
 1. Create a Supabase project at https://supabase.com.
 2. Run `migrations/202612260001_license_system.sql` in the Supabase SQL Editor.
 3. Run the additional migrations `migrations/202612260002_license_revalidation.sql` and `migrations/202612260003_access_tiers.sql`.
-4. Deploy all five Edge Functions: `activate-license`, `check-license`, `admin-create-license`, `admin-list-licenses`, and `admin-revoke-license`.
-5. Set Edge Function secrets: `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, and `NOVA_ADMIN_SECRET`.
+4. Deploy all six Edge Functions: `activate-license`, `check-license`, `verify-developer`, `admin-create-license`, `admin-list-licenses`, and `admin-revoke-license`.
+5. Set Edge Function secrets: `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `NOVA_ADMIN_SECRET`, and `NOVA_DEVELOPER_ACCESS_KEY` (set the Developer access key here; do not put it in the APK).
 6. NEVER put the service-role key or admin secret in Android, GitHub, or a public website.
 7. Keep normal JWT verification enabled for both `activate-license` and `check-license`. Deploy the three admin functions with JWT verification disabled; they authenticate using the private `x-nova-admin-secret` header.
 8. Add GitHub Actions repository secrets `NOVA_SUPABASE_URL` and `NOVA_SUPABASE_ANON_KEY` to inject the public client configuration into APK builds. For local builds, set the same names in your local `~/.gradle/gradle.properties`. The anon/publishable key is designed for clients; never add the service-role key or admin secret.
@@ -26,6 +26,13 @@ POST `/functions/v1/activate-license`
 { "licenseKey": "NOVA-XXXXX-XXXXX-XXXXX-XXXXX", "installId": "random-app-install-id" }
 ```
 Success returns `ok: true`, `activated_at`, and `expires_at`. Failure reasons include `invalid_key`, `expired`, `revoked`, and `device_limit`.
+
+### Verify Developer access (public)
+POST `/functions/v1/verify-developer`
+```json
+{ "accessKey": "your-private-developer-access-key" }
+```
+The expected value is stored only in the `NOVA_DEVELOPER_ACCESS_KEY` server secret.
 
 ### Revalidate (public)
 POST `/functions/v1/check-license`
