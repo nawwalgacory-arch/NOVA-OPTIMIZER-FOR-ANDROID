@@ -15,11 +15,16 @@ jobs:
           distribution: temurin
           java-version: '17'
       - uses: gradle/actions/setup-gradle@v4
-      - uses: android-actions/setup-android@v3
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          accept-android-sdk-licenses: true
+          packages: 'platform-tools platforms;android-35 build-tools;35.0.0'
       - name: Build USER and DEV APKs
-        run: gradle assembleUserDebug assembleDevDebug
+        run: gradle --no-daemon assembleUserDebug assembleDevDebug
       - name: Upload APK artifacts
         uses: actions/upload-artifact@v4
         with:
           name: nova-fps-booster-apks
           path: app/build/outputs/apk/**/*.apk
+          if-no-files-found: error
