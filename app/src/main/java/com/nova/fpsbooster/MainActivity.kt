@@ -212,7 +212,26 @@ class MainActivity : Activity() {
             }
         })
         if (expectedTier == "USER" && licenseClient.hasSavedLicense()) {
-            root.addView(button("RETRY LICENSE CHECK") { validateSavedLicense() })
+            root.addView(button("RETRY LICENSE CHECK") {
+                Toast.makeText(this, "Mencoba aktivasi lisensi kembali…", Toast.LENGTH_SHORT).show()
+                licenseClient.retryActivation { result ->
+                    if (result.ok && result.tier == "USER") {
+                        Toast.makeText(this, "Lisensi USER berhasil diverifikasi.", Toast.LENGTH_LONG).show()
+                        showDashboard()
+                    } else {
+                        if (result.ok) licenseClient.clear()
+                        val message = when (result.reason) {
+                            "server_not_configured" -> "Server belum dikonfigurasi."
+                            "network_error" -> "Koneksi gagal. Key tersimpan aman; coba lagi saat internet tersedia."
+                            "expired" -> "Lisensi sudah kedaluwarsa."
+                            "revoked" -> "Lisensi telah dicabut."
+                            "device_limit" -> "Batas perangkat lisensi sudah tercapai."
+                            else -> "Lisensi tidak valid atau jenis akses tidak sesuai."
+                        }
+                        Toast.makeText(this, message, Toast.LENGTH_LONG).show()
+                    }
+                }
+            })
         }
         if (expectedTier == "SUPPORT") root.addView(button("BACK TO DEVELOPER MENU") { showDashboard() })
         setContentView(root)
