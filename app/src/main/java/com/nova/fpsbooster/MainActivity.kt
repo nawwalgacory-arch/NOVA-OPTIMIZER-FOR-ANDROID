@@ -822,11 +822,12 @@ class MainActivity : Activity() {
             }
         }
         val shizukuOn = shizukuIsOn()
-        settingCard(left, "⌁", "Shizuku Access", "Connect NOVA to Shizuku for supported FPS diagnostics", shizukuStatusText()) {
+        // Keep Shizuku visible as a full-width setting above the two-column options.
+        settingCard(body, "⌁", "SHIZUKU ACCESS", "Hubungkan NOVA ke Shizuku untuk diagnostik FPS yang didukung perangkat", shizukuStatusText()) {
             openShizukuAccess()
         }
-        left.addView(label(
-            if (shizukuOn) "SHIZUKU ON" else shizukuStatusText(),
+        body.addView(label(
+            if (shizukuOn) "SHIZUKU ON • AKSES NOVA AKTIF" else shizukuStatusText(),
             11f,
             if (shizukuOn) Color.rgb(90, 235, 125) else 0xFFFFB74D.toInt(),
             true
