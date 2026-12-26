@@ -384,29 +384,27 @@ class FloatingPanelService : Service() {
     }
 
     private fun runShizukuCommand(command: String): String? {
-        val process = try {
-            // Shizuku API 13.1.5 marks newProcess private/deprecated; invoke it reflectively
-            // while keeping the dependency version pinned. Prefer a UserService migration later.
+        val remote = try {
+            // Shizuku 13.1.5 keeps newProcess private and returns ShizukuRemoteProcess,
+            // not java.lang.Process. Use reflection only for this deprecated transition API.
             val method = Shizuku::class.java.getDeclaredMethod(
                 "newProcess", Array<String>::class.java, Array<String>::class.java, String::class.java
             )
             method.isAccessible = true
-            method.invoke(null, arrayOf("sh", "-c", command), null, null) as Process
+            method.invoke(null, arrayOf("sh", "-c", command), null, null)
         } catch (_: Exception) {
             return null
-        }
+        } ?: return null
+
         return try {
-            if (!process.waitFor(2, TimeUnit.SECONDS)) {
-                process.destroy()
-                null
-            } else if (process.exitValue() == 0) {
-                process.inputStream.bufferedReader().use { it.readText() }
-            } else {
-                null
-            }
+            val input = remote.javaClass.getMethod("getInputStream").invoke(remote) as java.io.InputStream
+            val output = input.bufferedReader().use { it.readText() }
+            val exitCode = remote.javaClass.getMethod("waitFor").invoke(remote) as Int
+            if (exitCode == 0) output else null
         } catch (_: Exception) {
-            process.destroy()
             null
+        } finally {
+            try { remote.javaClass.getMethod("destroy").invoke(remote) } catch (_: Exception) { }
         }
     }
 
