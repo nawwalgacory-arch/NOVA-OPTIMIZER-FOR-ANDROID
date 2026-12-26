@@ -524,9 +524,10 @@ class MainActivity : Activity() {
         val batteryScale = batteryStatus?.getIntExtra(BatteryManager.EXTRA_SCALE, -1) ?: -1
         val batteryPercent = if (batteryLevel >= 0 && batteryScale > 0) (batteryLevel * 100 / batteryScale).coerceIn(0, 100) else null
         val ramUsedPercent = if (totalRamMb > 0) (((totalRamMb - availableRamMb) * 100L) / totalRamMb).toInt().coerceIn(0, 100) else 0
-        val stats = LinearLayout(this).apply {
+        val stats = premiumCard().apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
+            setPadding(dp(6), dp(4), dp(6), dp(4))
         }
         stats.addView(CircularGaugeView(this, "CPU", null, "N/A"),
             LinearLayout.LayoutParams(0, dp(126), 1f))
@@ -534,7 +535,9 @@ class MainActivity : Activity() {
             LinearLayout.LayoutParams(0, dp(126), 1f))
         stats.addView(CircularGaugeView(this, "BATTERY", batteryPercent, batteryPercent?.let { "$it%" } ?: "N/A"),
             LinearLayout.LayoutParams(0, dp(126), 1f))
-        content.addView(stats, LinearLayout.LayoutParams(-1, dp(130)))
+        content.addView(sectionCaption("02  /  DEVICE STATUS"))
+        content.addView(stats, LinearLayout.LayoutParams(-1, dp(142)).apply { bottomMargin = dp(10) })
+        content.addView(sectionCaption("03  /  LIVE PERFORMANCE"))
         content.addView(FpsGraphView(this), LinearLayout.LayoutParams(-1, dp(260)))
         content.addView(label("RAM tersedia: $availableRamMb / $totalRamMb MB • Suhu baterai: $batteryTemperatureText", 11f, Color.LTGRAY))
         val powerManager = getSystemService(POWER_SERVICE) as PowerManager
