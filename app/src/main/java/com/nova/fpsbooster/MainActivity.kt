@@ -750,11 +750,58 @@ class MainActivity : Activity() {
     }
 
     private fun showBatteryPage() {
-        val body = createSectionPage("Battery", "Status baterai dan suhu perangkat."); val battery = registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
-        val level = battery?.getIntExtra(BatteryManager.EXTRA_LEVEL, -1) ?: -1; val scale = battery?.getIntExtra(BatteryManager.EXTRA_SCALE, -1) ?: -1; val percent = if (level >= 0 && scale > 0) level * 100 / scale else -1
-        val temp = battery?.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, -1) ?: -1; val tempText = if (temp >= 0) String.format(Locale.ROOT, "%.1f °C", temp / 10f) else "Unavailable"
-        val health = when (battery?.getIntExtra(BatteryManager.EXTRA_HEALTH, -1)) { BatteryManager.BATTERY_HEALTH_GOOD -> "Good"; BatteryManager.BATTERY_HEALTH_OVERHEAT -> "Overheat"; BatteryManager.BATTERY_HEALTH_DEAD -> "Dead"; BatteryManager.BATTERY_HEALTH_COLD -> "Cold"; else -> "Unknown" }
-        val card = premiumCard(); card.addView(label("BATTERY LEVEL", 12f, cyan, true)); card.addView(label(if (percent >= 0) "$percent%" else "N/A", 42f, Color.WHITE, true)); card.addView(label("Temperature: $tempText", 15f, Color.WHITE, true)); card.addView(label("Battery health: $health", 13f, Color.LTGRAY)); body.addView(card); body.addView(button("REFRESH") { showBatteryPage() })
+        val body = createSectionPage("Battery", "Status baterai, pengisian daya, dan suhu perangkat.")
+        val battery = registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+
+        val level = battery?.getIntExtra(BatteryManager.EXTRA_LEVEL, -1) ?: -1
+        val scale = battery?.getIntExtra(BatteryManager.EXTRA_SCALE, -1) ?: -1
+        val percent = if (level >= 0 && scale > 0) (level * 100 / scale).coerceIn(0, 100) else -1
+        val temp = battery?.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, -1) ?: -1
+        val tempText = if (temp >= 0) String.format(Locale.ROOT, "%.1f °C", temp / 10f) else "Unavailable"
+        val voltageMv = battery?.getIntExtra(BatteryManager.EXTRA_VOLTAGE, -1) ?: -1
+        val voltageText = if (voltageMv > 0) String.format(Locale.ROOT, "%.2f V", voltageMv / 1000f) else "Unavailable"
+        val technology = battery?.getStringExtra(BatteryManager.EXTRA_TECHNOLOGY)?.takeIf { it.isNotBlank() } ?: "Unavailable"
+
+        val health = when (battery?.getIntExtra(BatteryManager.EXTRA_HEALTH, -1)) {
+            BatteryManager.BATTERY_HEALTH_GOOD -> "Good"
+            BatteryManager.BATTERY_HEALTH_OVERHEAT -> "Overheat"
+            BatteryManager.BATTERY_HEALTH_DEAD -> "Dead"
+            BatteryManager.BATTERY_HEALTH_COLD -> "Cold"
+            BatteryManager.BATTERY_HEALTH_OVER_VOLTAGE -> "Over voltage"
+            BatteryManager.BATTERY_HEALTH_UNSPECIFIED_FAILURE -> "Unspecified failure"
+            else -> "Unknown"
+        }
+        val chargingStatus = when (battery?.getIntExtra(BatteryManager.EXTRA_STATUS, -1)) {
+            BatteryManager.BATTERY_STATUS_CHARGING -> "Charging"
+            BatteryManager.BATTERY_STATUS_FULL -> "Full"
+            BatteryManager.BATTERY_STATUS_DISCHARGING -> "Discharging"
+            BatteryManager.BATTERY_STATUS_NOT_CHARGING -> "Not charging"
+            else -> "Unknown"
+        }
+        val plugged = battery?.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) ?: 0
+        val powerSource = when {
+            plugged and BatteryManager.BATTERY_PLUGGED_AC != 0 -> "AC adapter"
+            plugged and BatteryManager.BATTERY_PLUGGED_USB != 0 -> "USB"
+            plugged and BatteryManager.BATTERY_PLUGGED_WIRELESS != 0 -> "Wireless"
+            else -> "Not connected"
+        }
+
+        val card = premiumCard()
+        card.addView(label("BATTERY LEVEL", 12f, cyan, true))
+        card.addView(label(if (percent >= 0) "$percent%" else "N/A", 42f, Color.WHITE, true))
+        card.addView(label("Charging status: $chargingStatus", 15f, Color.WHITE, true))
+        card.addView(label("Power source: $powerSource", 13f, Color.LTGRAY))
+        body.addView(card, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(10) })
+
+        val details = premiumCard()
+        details.addView(label("BATTERY DETAILS", 13f, cyan, true))
+        details.addView(label("Temperature: $tempText", 14f, Color.WHITE))
+        details.addView(label("Battery health: $health", 14f, Color.WHITE))
+        details.addView(label("Voltage: $voltageText", 14f, Color.WHITE))
+        details.addView(label("Technology: $technology", 14f, Color.WHITE))
+        details.addView(label("Data is read from Android battery status; battery capacity/health percentage is not exposed on every device.", 11f, Color.LTGRAY))
+        body.addView(details, LinearLayout.LayoutParams(-1, -2))
+        body.addView(button("REFRESH") { showBatteryPage() })
     }
     private fun showMonitorPage() {
         val body = createSectionPage("SYSTEM MONITOR", "Informasi perangkat yang dapat dibaca Android.")
