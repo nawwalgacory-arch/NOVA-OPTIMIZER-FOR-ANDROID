@@ -1,6 +1,10 @@
 package com.nova.fpsbooster
 
 import android.app.Activity
+import android.content.Context
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.RectF
 import android.app.AlertDialog
 import android.app.ActivityManager
 import android.os.BatteryManager
@@ -196,6 +200,66 @@ class MainActivity : Activity() {
         setContentView(root)
     }
 
+    private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
+
+    private inner class CircularGaugeView(
+        context: Context,
+        private val caption: String,
+        private val percent: Int?,
+        private val valueText: String
+    ) : View(context) {
+        private val trackPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            strokeCap = Paint.Cap.ROUND
+            color = Color.rgb(32, 53, 68)
+            strokeWidth = dp(7).toFloat()
+        }
+        private val valuePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.WHITE
+            textAlign = Paint.Align.CENTER
+            textSize = 17f * resources.displayMetrics.scaledDensity
+            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+        }
+        private val captionPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = cyan
+            textAlign = Paint.Align.CENTER
+            textSize = 10f * resources.displayMetrics.scaledDensity
+            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+        }
+        private val arcPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            strokeCap = Paint.Cap.ROUND
+            color = cyan
+            strokeWidth = dp(7).toFloat()
+        }
+
+        override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+            val desiredWidth = dp(88)
+            val desiredHeight = dp(126)
+            setMeasuredDimension(
+                resolveSize(desiredWidth, widthMeasureSpec),
+                resolveSize(desiredHeight, heightMeasureSpec)
+            )
+        }
+
+        override fun onDraw(canvas: Canvas) {
+            super.onDraw(canvas)
+            val cx = width / 2f
+            val cy = dp(43).toFloat()
+            val radius = dp(30).toFloat()
+            val bounds = RectF(cx - radius, cy - radius, cx + radius, cy + radius)
+            canvas.drawArc(bounds, 0f, 360f, false, trackPaint)
+            if (percent != null) {
+                canvas.drawArc(bounds, -90f, 3.6f * percent.coerceIn(0, 100), false, arcPaint)
+            } else {
+                valuePaint.color = Color.LTGRAY
+            }
+            canvas.drawText(valueText, cx, cy + dp(6), valuePaint)
+            canvas.drawText(caption, cx, cy + radius + dp(22), captionPaint)
+            valuePaint.color = Color.WHITE
+        }
+    }
+
     private fun label(text: String, size: Float, color: Int = Color.WHITE, bold: Boolean = false): TextView =
         TextView(this).apply {
             this.text = text
@@ -265,22 +329,24 @@ class MainActivity : Activity() {
         } else {
             "Unavailable"
         }
-        val stats = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        listOf(
-            "FPS" to "Not measured",
-            "CPU" to "Not exposed",
-            "RAM FREE" to "$availableRamMb / $totalRamMb MB",
-            "BATTERY TEMP" to batteryTemperatureText
-        ).forEach { (a, b) ->
-            val card = LinearLayout(this).apply {
-                orientation = LinearLayout.VERTICAL
-                setBackgroundColor(panel)
-                addView(label(a, 14f, cyan, true))
-                addView(label(b, 12f, Color.LTGRAY))
-            }
-            stats.addView(card, LinearLayout.LayoutParams(0, 90, 1f).apply { setMargins(4, 4, 4, 4) })
+        val batteryLevel = batteryStatus?.getIntExtra(BatteryManager.EXTRA_LEVEL, -1) ?: -1
+        val batteryScale = batteryStatus?.getIntExtra(BatteryManager.EXTRA_SCALE, -1) ?: -1
+        val batteryPercent = if (batteryLevel >= 0 && batteryScale > 0) (batteryLevel * 100 / batteryScale).coerceIn(0, 100) else null
+        val ramUsedPercent = if (totalRamMb > 0) (((totalRamMb - availableRamMb) * 100L) / totalRamMb).toInt().coerceIn(0, 100) else 0
+        val stats = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
         }
-        content.addView(stats)
+        stats.addView(CircularGaugeView(this, "CPU", null, "N/A"),
+            LinearLayout.LayoutParams(0, dp(126), 1f))
+        stats.addView(CircularGaugeView(this, "RAM", ramUsedPercent, "$ramUsedPercent%"),
+            LinearLayout.LayoutParams(0, dp(126), 1f))
+        stats.addView(CircularGaugeView(this, "FPS", null, "N/A"),
+            LinearLayout.LayoutParams(0, dp(126), 1f))
+        stats.addView(CircularGaugeView(this, "BATTERY", batteryPercent, batteryPercent?.let { "$it%" } ?: "N/A"),
+            LinearLayout.LayoutParams(0, dp(126), 1f))
+        content.addView(stats, LinearLayout.LayoutParams(-1, dp(130)))
+        content.addView(label("RAM tersedia: $availableRamMb / $totalRamMb MB • Suhu baterai: $batteryTemperatureText", 11f, Color.LTGRAY))
         val powerManager = getSystemService(POWER_SERVICE) as PowerManager
         val powerModeText = if (powerManager.isPowerSaveMode) "Hemat daya AKTIF" else "Hemat daya nonaktif"
         val thermalStatusText = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
