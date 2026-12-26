@@ -25,6 +25,7 @@ class MainActivity : Activity() {
     private val panel = Color.rgb(12, 22, 32)
     private val cyan = Color.rgb(0, 213, 245)
     private var selectedPackage: String? = null
+    private var developerUnlocked = false
     private lateinit var status: TextView
     private lateinit var gameList: LinearLayout
     private val random = SecureRandom()
@@ -160,7 +161,10 @@ class MainActivity : Activity() {
             addView(button("UNLOCK SYSTEM") {
                 val enteredKey = input.text.toString().trim()
                 when {
-                    BuildConfig.DEV_EDITION && enteredKey == BuildConfig.DEV_ACCESS_KEY -> showKeyCenter()
+                    BuildConfig.DEV_EDITION && enteredKey == BuildConfig.DEV_ACCESS_KEY -> {
+                        developerUnlocked = true
+                        showKeyCenter()
+                    }
                     BuildConfig.DEV_EDITION && enteredKey == BuildConfig.SUPPORT_ACCESS_KEY -> activateSupportAccess()
                     else -> Toast.makeText(this@MainActivity, "Access key tidak valid.", Toast.LENGTH_SHORT).show()
                 }
@@ -288,7 +292,7 @@ class MainActivity : Activity() {
     }
 
     private fun showKeyCenter() {
-        if (!BuildConfig.DEV_EDITION) {
+        if (!BuildConfig.DEV_EDITION || !developerUnlocked) {
             showDashboard()
             return
         }
