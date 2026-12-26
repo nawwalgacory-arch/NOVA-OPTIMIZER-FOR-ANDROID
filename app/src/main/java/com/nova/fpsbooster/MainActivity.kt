@@ -237,8 +237,7 @@ class MainActivity : Activity() {
         nav.addView(button("OPTIMIZER") { showOptimizerPage() })
         nav.addView(button("MONITOR") { showMonitorPage() })
         if (BuildConfig.DEV_EDITION) {
-            nav.addView(label("DEVELOPER", 13f, cyan, true))
-            nav.addView(button("KEY CENTER") { showDeveloper() })
+            nav.addView(button("DEVELOPER / KEY CENTER") { showDeveloper() })
         }
         root.addView(nav, LinearLayout.LayoutParams(210, LinearLayout.LayoutParams.MATCH_PARENT))
 
@@ -389,6 +388,8 @@ class MainActivity : Activity() {
         val selectedName = chosen?.let { packageManager.getApplicationLabel(it).toString() } ?: "Belum ada game dipilih"
         body.addView(label("GAME TERPILIH", 14f, cyan, true))
         body.addView(label(selectedName, 18f, Color.WHITE, true))
+        status = label("Pilih game terlebih dahulu bila belum ada pilihan.", 12f, cyan)
+        body.addView(status)
         body.addView(button("PILIH / GANTI GAME") { showGameLibrary() })
         body.addView(button("BOOST & LAUNCH GAME") { optimizeAndLaunch() })
         body.addView(label("NOVA memeriksa RAM, suhu baterai, status termal, dan mode hemat daya. Android tetap mengatur CPU/GPU.", 12f, Color.LTGRAY))
