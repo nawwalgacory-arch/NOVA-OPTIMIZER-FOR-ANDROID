@@ -28,6 +28,11 @@ class FloatingPanelService : Service() {
     private var gpuValue: TextView? = null
     private var batteryValue: TextView? = null
     private var boostStatusValue: TextView? = null
+    private var pingValue: TextView? = null
+    private var signalValue: TextView? = null
+    private var previousGpuCounters: LongArray? = null
+    private val gpuReadInProgress = AtomicBoolean(false)
+    private var lastNetworkSampleAt = 0L
     private var targetPackage: String? = null
     private var previousCpu: LongArray? = null
     private val fpsReadInProgress = AtomicBoolean(false)
@@ -42,7 +47,8 @@ class FloatingPanelService : Service() {
             batteryValue?.text = if (level >= 0) level.toString() + "%" else "N/A"
             cpuValue?.text = readCpuUsage()?.let { it.toString() + "%" } ?: "N/A"
             requestFpsSample()
-            gpuValue?.text = "N/A"
+            requestGpuSample()
+            if (SystemClock.elapsedRealtime() - lastNetworkSampleAt >= 10_000L) requestNetworkSample()
             handler.postDelayed(this, 2000L)
         }
     }
@@ -197,6 +203,37 @@ class FloatingPanelService : Service() {
             cpuValue = tile("CPU", "—")
             gpuValue = tile("GPU", "N/A")
             addView(grid)
+
+            val networkRow = LinearLayout(this@FloatingPanelService).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(dp(5), dp(5), dp(5), dp(5))
+                addView(TextView(this@FloatingPanelService).apply {
+                    text = "PING"
+                    textSize = 10f
+                    setTextColor(Color.LTGRAY)
+                }, LinearLayout.LayoutParams(0, -2, 1f))
+                pingValue = TextView(this@FloatingPanelService).apply {
+                    text = "N/A"
+                    textSize = 12f
+                    typeface = Typeface.DEFAULT_BOLD
+                    setTextColor(Color.rgb(0, 190, 255))
+                }
+                addView(pingValue)
+                addView(TextView(this@FloatingPanelService).apply {
+                    text = "   SIGNAL"
+                    textSize = 10f
+                    setTextColor(Color.LTGRAY)
+                })
+                signalValue = TextView(this@FloatingPanelService).apply {
+                    text = "N/A"
+                    textSize = 12f
+                    typeface = Typeface.DEFAULT_BOLD
+                    setTextColor(Color.rgb(0, 190, 255))
+                }
+                addView(signalValue)
+            }
+            addView(networkRow)
 
             val batteryRow = LinearLayout(this@FloatingPanelService).apply {
                 orientation = LinearLayout.HORIZONTAL
@@ -538,6 +575,69 @@ class FloatingPanelService : Service() {
         } finally {
             try { remote.javaClass.getMethod("destroy").invoke(remote) } catch (_: Exception) { }
         }
+    }
+
+
+    private fun requestGpuSample() {
+        if (!gpuReadInProgress.compareAndSet(false, true)) return
+        Thread {
+            val value = try {
+                val first = readGpuCounters()
+                if (first == null) null else {
+                    Thread.sleep(300L)
+                    val second = readGpuCounters()
+                    if (second == null) null else {
+                        val busyDelta = second[0] - first[0]
+                        val totalDelta = second[1] - first[1]
+                        if (busyDelta < 0L || totalDelta <= 0L) null
+                        else ((busyDelta * 100L) / totalDelta).toInt().coerceIn(0, 100)
+                    }
+                }
+            } catch (_: Exception) { null } finally {
+                gpuReadInProgress.set(false)
+            }
+            handler.post { gpuValue?.text = value?.let { "$it%" } ?: "N/A" }
+        }.start()
+    }
+
+    // Reads cumulative GPU busy/total counters exposed by supported Qualcomm or devfreq drivers.
+    // If a device does not expose readable counters through Shizuku, report N/A.
+    private fun readGpuCounters(): LongArray? {
+        if (!Shizuku.pingBinder() ||
+            Shizuku.checkSelfPermission() != android.content.pm.PackageManager.PERMISSION_GRANTED
+        ) return null
+        val command = "if [ -r /sys/class/kgsl/kgsl-3d0/gpubusy ]; then cat /sys/class/kgsl/kgsl-3d0/gpubusy; else for d in /sys/class/devfreq/*gpu* /sys/class/devfreq/*mali*; do if [ -r \"\$d/busy_time\" ] && [ -r \"\$d/total_time\" ]; then cat \"\$d/busy_time\"; cat \"\$d/total_time\"; break; fi; done; fi"
+        val output = runShizukuCommand(command) ?: return null
+        val values = Regex("\\d+").findAll(output).mapNotNull { it.value.toLongOrNull() }.toList()
+        if (values.size < 2) return null
+        return longArrayOf(values[values.size - 2], values[values.size - 1])
+    }
+
+    private fun requestNetworkSample() {
+        lastNetworkSampleAt = SystemClock.elapsedRealtime()
+        Thread {
+            val ping = try {
+                val started = SystemClock.elapsedRealtime()
+                val connection = java.net.URL("https://www.cloudflare.com/cdn-cgi/trace").openConnection() as java.net.HttpURLConnection
+                connection.connectTimeout = 1800
+                connection.readTimeout = 1800
+                connection.requestMethod = "GET"
+                connection.connect()
+                val code = connection.responseCode
+                connection.disconnect()
+                if (code in 200..399) (SystemClock.elapsedRealtime() - started).coerceAtLeast(1L) else null
+            } catch (_: Exception) { null }
+            val signal = try {
+                @Suppress("DEPRECATION")
+                val info = (applicationContext.getSystemService(WIFI_SERVICE) as android.net.wifi.WifiManager).connectionInfo
+                val rssi = info?.rssi ?: -127
+                if (info != null && info.networkId != -1 && rssi in -100..-1) "$rssi dBm" else "N/A"
+            } catch (_: Exception) { "N/A" }
+            handler.post {
+                pingValue?.text = ping?.let { "$it ms" } ?: "N/A"
+                signalValue?.text = signal
+            }
+        }.start()
     }
 
     private fun readCpuUsage(): Int? = try {
