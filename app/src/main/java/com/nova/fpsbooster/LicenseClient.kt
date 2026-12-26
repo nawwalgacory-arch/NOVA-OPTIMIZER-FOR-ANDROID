@@ -35,6 +35,8 @@ class LicenseClient(private val context: Context) {
     }
 
     private val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+    @Volatile private var adminAccessToken: String? = null
+    data class AdminResult(val ok: Boolean, val reason: String = "", val data: JSONObject? = null)
 
     private fun installId(): String {
         val existing = prefs.getString(INSTALL_ID, null)
@@ -189,6 +191,95 @@ class LicenseClient(private val context: Context) {
             }
             android.os.Handler(context.mainLooper).post { callback(result.first, result.second) }
         }.start()
+    }
+
+    private fun adminRequest(endpoint: String, method: String, body: JSONObject?, callback: (AdminResult) -> Unit) {
+        Thread {
+            val result = try {
+                val baseUrl = BuildConfig.SUPABASE_URL.trim().trimEnd('/')
+                val anonKey = BuildConfig.SUPABASE_ANON_KEY.trim()
+                val token = adminAccessToken
+                require(baseUrl.startsWith("https://") && anonKey.isNotBlank()) { "server_not_configured" }
+                require(!token.isNullOrBlank()) { "admin_login_required" }
+                val connection = (URL(baseUrl + "/functions/v1/" + endpoint).openConnection() as HttpURLConnection).apply {
+                    requestMethod = method
+                    connectTimeout = 15000
+                    readTimeout = 15000
+                    setRequestProperty("apikey", anonKey)
+                    setRequestProperty("Authorization", "Bearer " + token)
+                    if (body != null) {
+                        doOutput = true
+                        setRequestProperty("Content-Type", "application/json")
+                    }
+                }
+                if (body != null) connection.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
+                val code = connection.responseCode
+                val stream = if (code in 200..299) connection.inputStream else connection.errorStream
+                val response = stream?.bufferedReader()?.use { it.readText() }.orEmpty()
+                connection.disconnect()
+                val json = JSONObject(response.ifBlank { "{}" })
+                val ok = code in 200..299 && json.optBoolean("ok", code in 200..299)
+                if (code == 401) adminAccessToken = null
+                AdminResult(ok, if (ok) "ok" else json.optString("error", json.optString("reason", "request_failed")), json)
+            } catch (e: Exception) {
+                AdminResult(false, if (e.message == "server_not_configured") "server_not_configured"
+                    else if (e.message == "admin_login_required") "admin_login_required" else "network_error")
+            }
+            android.os.Handler(context.mainLooper).post { callback(result) }
+        }.start()
+    }
+
+    fun adminSignIn(email: String, password: String, callback: (AdminResult) -> Unit) {
+        Thread {
+            val result = try {
+                val baseUrl = BuildConfig.SUPABASE_URL.trim().trimEnd('/')
+                val anonKey = BuildConfig.SUPABASE_ANON_KEY.trim()
+                require(baseUrl.startsWith("https://") && anonKey.isNotBlank()) { "server_not_configured" }
+                val connection = (URL(baseUrl + "/auth/v1/token?grant_type=password").openConnection() as HttpURLConnection).apply {
+                    requestMethod = "POST"
+                    connectTimeout = 15000
+                    readTimeout = 15000
+                    doOutput = true
+                    setRequestProperty("Content-Type", "application/json")
+                    setRequestProperty("apikey", anonKey)
+                }
+                val body = JSONObject().put("email", email.trim()).put("password", password).toString()
+                connection.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
+                val code = connection.responseCode
+                val stream = if (code in 200..299) connection.inputStream else connection.errorStream
+                val response = stream?.bufferedReader()?.use { it.readText() }.orEmpty()
+                connection.disconnect()
+                val json = JSONObject(response.ifBlank { "{}" })
+                val token = json.optString("access_token", "")
+                if (code in 200..299 && token.isNotBlank()) {
+                    adminAccessToken = token
+                    AdminResult(true, "ok", json)
+                } else {
+                    AdminResult(false, if (code == 400 || code == 401) "invalid_login" else "auth_failed", json)
+                }
+            } catch (e: Exception) {
+                AdminResult(false, if (e.message == "server_not_configured") "server_not_configured" else "network_error")
+            }
+            android.os.Handler(context.mainLooper).post { callback(result) }
+        }.start()
+    }
+
+    fun adminCreateLicense(tier: String, durationDays: Int, deviceLimit: Int, callback: (AdminResult) -> Unit) {
+        val body = JSONObject().put("tier", tier).put("deviceLimit", deviceLimit)
+        if (tier == "SUPPORT") body.put("durationMonths", 3) else body.put("durationDays", durationDays)
+        adminRequest("admin-create-license", "POST", body, callback)
+    }
+
+    fun adminListLicenses(callback: (AdminResult) -> Unit) {
+        adminRequest("admin-list-licenses", "GET", null, callback)
+    }
+
+    fun adminRevokeLicense(key: String, callback: (AdminResult) -> Unit) {
+        adminRequest("admin-revoke-license", "POST", JSONObject().put("licenseKey", key), callback)
+    }
+
+    fun adminSignOut() {
+        adminAccessToken = null
     }
 
 }
