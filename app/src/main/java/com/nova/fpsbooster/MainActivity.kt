@@ -44,6 +44,7 @@ import java.util.Calendar
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import rikka.shizuku.Shizuku
 
 class MainActivity : Activity() {
     private val bg = Color.rgb(5, 10, 16)
@@ -61,6 +62,18 @@ class MainActivity : Activity() {
     private lateinit var licenseClient: LicenseClient
     private var licenseValidationInProgress = false
     private var dashboardVisible = false
+    private var settingsPageVisible = false
+    private val shizukuPermissionRequestCode = 7302
+    private val shizukuPermissionListener = Shizuku.OnRequestPermissionResultListener { requestCode, grantResult ->
+        if (requestCode == shizukuPermissionRequestCode) {
+            Toast.makeText(
+                this,
+                if (grantResult == PackageManager.PERMISSION_GRANTED) "Akses Shizuku diberikan." else "Izin Shizuku ditolak.",
+                Toast.LENGTH_LONG
+            ).show()
+            if (settingsPageVisible) showSettingsPage()
+        }
+    }
     private val sessionHandler = Handler(Looper.getMainLooper())
     private val sessionCheck = object : Runnable {
         override fun run() {
@@ -90,6 +103,7 @@ class MainActivity : Activity() {
         }
         window.decorView.requestApplyInsets()
 
+        Shizuku.addRequestPermissionResultListener(shizukuPermissionListener)
         licenseClient = LicenseClient(this)
         if (BuildConfig.DEV_EDITION) showDashboard() else showLicenseActivation("USER")
     }
@@ -99,6 +113,7 @@ class MainActivity : Activity() {
         validateSavedLicense()
         sessionHandler.removeCallbacks(sessionCheck)
         sessionHandler.postDelayed(sessionCheck, 60_000L)
+        if (settingsPageVisible) showSettingsPage()
     }
 
     override fun onPause() {
@@ -237,6 +252,61 @@ class MainActivity : Activity() {
         }
         if (expectedTier == "SUPPORT") root.addView(button("BACK TO DEVELOPER MENU") { showDashboard() })
         setContentView(root)
+    }
+
+    override fun onDestroy() {
+        Shizuku.removeRequestPermissionResultListener(shizukuPermissionListener)
+        super.onDestroy()
+    }
+
+    private fun shizukuIsOn(): Boolean = try {
+        Shizuku.pingBinder() && Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED
+    } catch (_: Exception) {
+        false
+    }
+
+    private fun shizukuStatusText(): String = try {
+        when {
+            !Shizuku.pingBinder() -> "SHIZUKU OFF"
+            Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED -> "SHIZUKU ON"
+            else -> "IZIN DIPERLUKAN"
+        }
+    } catch (_: Exception) {
+        "SHIZUKU OFF"
+    }
+
+    private fun openShizukuAccess() {
+        val managerIntent = packageManager.getLaunchIntentForPackage("moe.shizuku.privileged.api")
+        if (managerIntent == null) {
+            try {
+                startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://shizuku.rikka.app/")))
+            } catch (_: Exception) {
+                Toast.makeText(this, "Instal Shizuku dari situs resminya terlebih dahulu.", Toast.LENGTH_LONG).show()
+            }
+            return
+        }
+        if (!Shizuku.pingBinder()) {
+            Toast.makeText(this, "Jalankan layanan Shizuku terlebih dahulu, lalu kembali ke NOVA.", Toast.LENGTH_LONG).show()
+            startActivity(managerIntent)
+            return
+        }
+        if (shizukuIsOn()) {
+            Toast.makeText(this, "SHIZUKU ON — akses NOVA sudah aktif.", Toast.LENGTH_SHORT).show()
+            showSettingsPage()
+            return
+        }
+        AlertDialog.Builder(this)
+            .setTitle("IZIN SHIZUKU")
+            .setMessage("Izinkan NOVA FPS BOOSTER menggunakan Shizuku untuk diagnostik FPS yang didukung perangkat. NOVA tidak akan mengubah pengaturan sistem tanpa tindakan yang sesuai.")
+            .setNegativeButton("BATAL", null)
+            .setPositiveButton("IZINKAN") { _, _ ->
+                try {
+                    Shizuku.requestPermission(shizukuPermissionRequestCode)
+                } catch (_: Exception) {
+                    Toast.makeText(this, "Gagal meminta izin. Pastikan layanan Shizuku masih aktif.", Toast.LENGTH_LONG).show()
+                }
+            }
+            .show()
     }
 
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
@@ -453,6 +523,7 @@ class MainActivity : Activity() {
         label(text, 11f, cyan, true).apply { letterSpacing = 0.12f }
 
     private fun showDashboard() {
+        settingsPageVisible = false
         dashboardVisible = true
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -641,6 +712,7 @@ class MainActivity : Activity() {
     }
 
     private fun createSectionPage(title: String, subtitle: String): LinearLayout {
+        settingsPageVisible = false
         val root = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setBackgroundColor(bg); setPadding(dp(10), dp(10), dp(10), dp(10)) }
         val nav = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(8), dp(12), dp(8), dp(12)); background = GradientDrawable().apply { setColor(Color.rgb(5, 12, 22)); cornerRadius = dp(16).toFloat(); setStroke(dp(1), Color.rgb(20, 67, 105)) } }
         nav.addView(label("N", 38f, cyan, true).apply { gravity = Gravity.CENTER })
@@ -724,6 +796,7 @@ class MainActivity : Activity() {
 
     private fun showSettingsPage() {
         val body = createSectionPage("Settings", "Customize your app preference")
+        settingsPageVisible = true
         val prefs = getSharedPreferences("nova_ui_preferences", MODE_PRIVATE)
         val columns = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         val left = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
@@ -748,6 +821,16 @@ class MainActivity : Activity() {
                 showSettingsPage()
             }
         }
+        val shizukuOn = shizukuIsOn()
+        settingCard(left, "⌁", "Shizuku Access", "Connect NOVA to Shizuku for supported FPS diagnostics", shizukuStatusText()) {
+            openShizukuAccess()
+        }
+        left.addView(label(
+            if (shizukuOn) "SHIZUKU ON" else shizukuStatusText(),
+            11f,
+            if (shizukuOn) Color.rgb(90, 235, 125) else 0xFFFFB74D.toInt(),
+            true
+        ).apply { setPadding(dp(12), 0, dp(12), dp(10)) })
         settingCard(left, "◎", "Language", "Saved language preference; full interface translation is still in progress", prefs.getString("language", "English") ?: "English") {
             val options = arrayOf("English", "Indonesia", "Japanese (日本語)", "Portuguese (Português)", "Spanish (Español)")
             AlertDialog.Builder(this).setTitle("Language").setItems(options) { _, index -> prefs.edit().putString("language", options[index]).apply(); showSettingsPage() }.show()
