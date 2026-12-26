@@ -456,169 +456,179 @@ class MainActivity : Activity() {
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             setBackgroundColor(bg)
-            setPadding(dp(12), dp(12), dp(12), dp(12))
+            setPadding(dp(10), dp(10), dp(10), dp(10))
         }
         val nav = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setBackgroundColor(panel)
-            setPadding(dp(8), dp(8), dp(8), dp(8))
+            setBackgroundColor(Color.rgb(7, 12, 19))
+            setPadding(dp(8), dp(10), dp(8), dp(10))
+            background = GradientDrawable().apply {
+                setColor(Color.rgb(7, 12, 19))
+                cornerRadius = dp(14).toFloat()
+                setStroke(dp(1), Color.rgb(27, 48, 63))
+            }
         }
-        nav.addView(label("N", 34f, cyan, true))
-        nav.addView(label("NOVA\nFPS BOOSTER", 16f, Color.WHITE, true))
-        addNavButton(nav, "⌂  OVERVIEW") { showDashboard() }
+        nav.addView(label("N", 34f, cyan, true).apply { gravity = Gravity.CENTER })
+        nav.addView(label("NOVA FPS\nBOOSTER", 14f, Color.WHITE, true).apply {
+            gravity = Gravity.CENTER
+            textAlignment = View.TEXT_ALIGNMENT_CENTER
+        })
+        nav.addView(label("MAIN MENU", 9f, Color.GRAY, true))
+        addNavButton(nav, "▣  DASHBOARD") { showDashboard() }
         addNavButton(nav, "▦  GAME LIBRARY") { showGameLibrary() }
-        addNavButton(nav, "◉  SYSTEM MONITOR") { showMonitorPage() }
+        addNavButton(nav, "◉  MONITOR") { showMonitorPage() }
         if (BuildConfig.DEV_EDITION) addNavButton(nav, "⚙  DEVELOPER") { showDeveloper() }
         nav.addView(View(this), LinearLayout.LayoutParams(1, 0, 1f))
         nav.addView(label(if (BuildConfig.DEV_EDITION) "DEV EDITION" else "USER EDITION",
-            9f, cyan, true).apply { gravity = Gravity.CENTER; setPadding(0, dp(10), 0, dp(6)) })
-        root.addView(nav, LinearLayout.LayoutParams(dp(210), LinearLayout.LayoutParams.MATCH_PARENT))
+            9f, cyan, true).apply { gravity = Gravity.CENTER })
+        root.addView(nav, LinearLayout.LayoutParams(dp(184), LinearLayout.LayoutParams.MATCH_PARENT))
 
-        val content = LinearLayout(this).apply {
+        val main = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(16), dp(8), dp(8), dp(8))
+            setPadding(dp(12), dp(2), dp(2), dp(2))
         }
-        content.addView(label("GOOD GAMING. BETTER CONTROL.", 22f, Color.WHITE, true))
-        content.addView(label("NOVA PERFORMANCE CONSOLE  •  ANDROID", 11f, cyan, true))
-        content.addView(View(this), LinearLayout.LayoutParams(1, dp(8)))
+        val topBar = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(10), dp(4), dp(10), dp(8))
+        }
+        topBar.addView(label("◉  monitor.live", 13f, Color.WHITE, true),
+            LinearLayout.LayoutParams(0, -2, 1f))
+        topBar.addView(label("● LIVE", 12f, cyan, true).apply { gravity = Gravity.CENTER_VERTICAL })
+        main.addView(topBar)
+        val separator = View(this).apply { setBackgroundColor(Color.rgb(29, 48, 62)) }
+        main.addView(separator, LinearLayout.LayoutParams(-1, dp(1)))
+
         val selectedGameName = selectedPackage?.let { pkg ->
             try { packageManager.getApplicationLabel(packageManager.getApplicationInfo(pkg, 0)).toString() }
             catch (_: Exception) { null }
         } ?: "Belum ada game dipilih"
-        val quickBoostCard = premiumCard()
-        quickBoostCard.addView(sectionCaption("01  /  QUICK BOOST CENTER"))
-        quickBoostCard.addView(label("READY FOR YOUR NEXT MATCH", 19f, Color.WHITE, true))
-        val screenRefreshRate = try { windowManager.defaultDisplay.refreshRate.toInt().coerceAtLeast(1) } catch (_: Exception) { 0 }
-        val heroInfo = LinearLayout(this).apply {
+        val welcome = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(0, dp(6), 0, dp(8))
+            setPadding(dp(8), dp(8), dp(8), dp(8))
         }
-        val gameIcon = ImageView(this).apply {
-            scaleType = ImageView.ScaleType.FIT_CENTER
-            setPadding(dp(5), dp(5), dp(5), dp(5))
+        val welcomeText = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        welcomeText.addView(label("Welcome to NOVA FPS BOOSTER", 20f, Color.WHITE, true))
+        welcomeText.addView(label("Gaming performance monitor  •  $selectedGameName",
+            11f, Color.LTGRAY))
+        welcome.addView(welcomeText, LinearLayout.LayoutParams(0, -2, 1f))
+        welcome.addView(button("PILIH GAME") { showGameLibrary() })
+        welcome.addView(button("⚡ BOOST") { optimizeAndLaunch() }.apply {
             background = GradientDrawable().apply {
-                cornerRadius = dp(13).toFloat()
-                setColor(Color.rgb(17, 47, 64))
-                setStroke(dp(1), Color.rgb(0, 150, 185))
-            }
-            val icon = selectedPackage?.let { pkg ->
-                try { packageManager.getApplicationIcon(pkg) } catch (_: Exception) { null }
-            }
-            if (icon != null) setImageDrawable(icon) else setImageResource(android.R.drawable.sym_def_app_icon)
-        }
-        heroInfo.addView(gameIcon, LinearLayout.LayoutParams(dp(54), dp(54)).apply {
-            marginEnd = dp(12)
-        })
-        val gameDetails = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        gameDetails.addView(label("GAME TERPILIH", 10f, cyan, true))
-        gameDetails.addView(label(selectedGameName, 15f, Color.WHITE, true))
-        gameDetails.addView(label("Siap dioptimalkan", 10f, Color.LTGRAY))
-        heroInfo.addView(gameDetails, LinearLayout.LayoutParams(0, -2, 1f))
-        val refreshCard = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER
-            setPadding(dp(12), dp(7), dp(12), dp(7))
-            background = GradientDrawable().apply {
-                cornerRadius = dp(13).toFloat()
-                setColor(Color.rgb(7, 31, 45))
-                setStroke(dp(1), Color.rgb(0, 123, 157))
-            }
-        }
-        refreshCard.addView(label(if (screenRefreshRate > 0) "${screenRefreshRate} Hz" else "N/A",
-            20f, cyan, true).apply { gravity = Gravity.CENTER })
-        refreshCard.addView(label("REFRESH LAYAR", 9f, Color.LTGRAY, true).apply { gravity = Gravity.CENTER })
-        heroInfo.addView(refreshCard, LinearLayout.LayoutParams(dp(112), dp(62)))
-        quickBoostCard.addView(heroInfo)
-        quickBoostCard.addView(label("Refresh rate adalah potensi tampilan layar, bukan FPS aktual game.", 10f, Color.LTGRAY))
-        quickBoostCard.addView(button("PILIH / GANTI GAME") { showGameLibrary() })
-        quickBoostCard.addView(button("⚡  BOOST & OPEN GAME") { optimizeAndLaunch() }.apply {
-            background = GradientDrawable().apply {
-                cornerRadius = dp(14).toFloat()
+                cornerRadius = dp(10).toFloat()
                 setColor(cyan)
                 setStroke(dp(1), Color.WHITE)
             }
             setTextColor(Color.rgb(3, 15, 24))
-            textSize = 15f
-            minHeight = dp(52)
         })
-        content.addView(quickBoostCard, LinearLayout.LayoutParams(-1, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
-            bottomMargin = dp(10)
-        })
+        main.addView(welcome)
+
         val memoryInfo = ActivityManager.MemoryInfo()
         (getSystemService(ACTIVITY_SERVICE) as ActivityManager).getMemoryInfo(memoryInfo)
         val availableRamMb = memoryInfo.availMem / (1024L * 1024L)
         val totalRamMb = memoryInfo.totalMem / (1024L * 1024L)
+        val ramUsedPercent = if (totalRamMb > 0)
+            (((totalRamMb - availableRamMb) * 100L) / totalRamMb).toInt().coerceIn(0, 100) else 0
         val batteryStatus = registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
-        val batteryTemperature = batteryStatus?.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, -1) ?: -1
-        val batteryTemperatureText = if (batteryTemperature >= 0) {
-            String.format(Locale.ROOT, "%.1f °C", batteryTemperature / 10f)
-        } else {
-            "Unavailable"
-        }
         val batteryLevel = batteryStatus?.getIntExtra(BatteryManager.EXTRA_LEVEL, -1) ?: -1
         val batteryScale = batteryStatus?.getIntExtra(BatteryManager.EXTRA_SCALE, -1) ?: -1
-        val batteryPercent = if (batteryLevel >= 0 && batteryScale > 0) (batteryLevel * 100 / batteryScale).coerceIn(0, 100) else null
-        val ramUsedPercent = if (totalRamMb > 0) (((totalRamMb - availableRamMb) * 100L) / totalRamMb).toInt().coerceIn(0, 100) else 0
-        val stats = premiumCard().apply {
+        val batteryPercent = if (batteryLevel >= 0 && batteryScale > 0)
+            (batteryLevel * 100 / batteryScale).coerceIn(0, 100) else null
+        val batteryTemperature = batteryStatus?.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, -1) ?: -1
+        val batteryTemperatureText = if (batteryTemperature >= 0)
+            String.format(Locale.ROOT, "%.1f °C", batteryTemperature / 10f) else "Unavailable"
+        val gauges = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
-            setPadding(dp(6), dp(4), dp(6), dp(4))
         }
-        stats.addView(CircularGaugeView(this, "CPU", null, "N/A"),
-            LinearLayout.LayoutParams(0, dp(126), 1f))
-        stats.addView(CircularGaugeView(this, "RAM", ramUsedPercent, "$ramUsedPercent%"),
-            LinearLayout.LayoutParams(0, dp(126), 1f))
-        stats.addView(CircularGaugeView(this, "BATTERY", batteryPercent, batteryPercent?.let { "$it%" } ?: "N/A"),
-            LinearLayout.LayoutParams(0, dp(126), 1f))
-        content.addView(sectionCaption("02  /  DEVICE STATUS"))
-        content.addView(stats, LinearLayout.LayoutParams(-1, dp(142)).apply { bottomMargin = dp(10) })
-        content.addView(sectionCaption("03  /  LIVE PERFORMANCE"))
-        content.addView(FpsGraphView(this), LinearLayout.LayoutParams(-1, dp(260)))
-        content.addView(label("RAM tersedia: $availableRamMb / $totalRamMb MB • Suhu baterai: $batteryTemperatureText", 11f, Color.LTGRAY))
+        fun gaugeCard(title: String, percent: Int?, value: String, note: String): LinearLayout {
+            return premiumCard().apply {
+                addView(label(title, 12f, Color.WHITE, true))
+                addView(CircularGaugeView(this@MainActivity, title, percent, value),
+                    LinearLayout.LayoutParams(-1, dp(112)))
+                addView(label(note, 10f, Color.LTGRAY))
+            }
+        }
+        val cardParams = LinearLayout.LayoutParams(0, dp(154), 1f).apply {
+            marginStart = dp(5); marginEnd = dp(5)
+        }
+        gauges.addView(gaugeCard("CPU", null, "N/A", "Data CPU tidak tersedia"), cardParams)
+        gauges.addView(gaugeCard("RAM", ramUsedPercent, "$ramUsedPercent%", "$availableRamMb MB tersedia"),
+            LinearLayout.LayoutParams(0, dp(154), 1f).apply { marginStart = dp(5); marginEnd = dp(5) })
+        gauges.addView(gaugeCard("BATTERY", batteryPercent,
+            batteryPercent?.let { "$it%" } ?: "N/A", batteryTemperatureText),
+            LinearLayout.LayoutParams(0, dp(154), 1f).apply { marginStart = dp(5); marginEnd = dp(5) })
+        main.addView(gauges, LinearLayout.LayoutParams(-1, dp(164)).apply {
+            topMargin = dp(2); bottomMargin = dp(8)
+        })
+
+        val lower = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.TOP
+        }
+        val graphPanel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(4), dp(4), dp(8), dp(4))
+            background = GradientDrawable().apply {
+                setColor(Color.rgb(8, 15, 23))
+                cornerRadius = dp(14).toFloat()
+                setStroke(dp(1), Color.rgb(27, 48, 63))
+            }
+            addView(label("Performance Monitor", 16f, Color.WHITE, true))
+            addView(label("FPS history • actual data only when available", 10f, Color.LTGRAY))
+            addView(FpsGraphView(this@MainActivity),
+                LinearLayout.LayoutParams(-1, 0, 1f))
+        }
+        lower.addView(graphPanel, LinearLayout.LayoutParams(0, dp(310), 2.1f).apply {
+            marginEnd = dp(8)
+        })
+
         val powerManager = getSystemService(POWER_SERVICE) as PowerManager
-        val powerModeText = if (powerManager.isPowerSaveMode) "Hemat daya AKTIF" else "Hemat daya nonaktif"
-        val thermalStatusText = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            when (powerManager.currentThermalStatus) {
-                PowerManager.THERMAL_STATUS_NONE -> "Normal"
-                PowerManager.THERMAL_STATUS_LIGHT -> "Sedikit meningkat"
-                PowerManager.THERMAL_STATUS_MODERATE -> "Sedang"
-                PowerManager.THERMAL_STATUS_SEVERE -> "Panas tinggi"
-                PowerManager.THERMAL_STATUS_CRITICAL -> "Kritis"
-                PowerManager.THERMAL_STATUS_EMERGENCY -> "Darurat"
-                PowerManager.THERMAL_STATUS_SHUTDOWN -> "Menuju shutdown"
-                else -> "Tidak diketahui"
-            }
-        } else {
-            "Tidak didukung Android versi ini"
+        val thermalStatus = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q)
+            powerManager.currentThermalStatus else -1
+        val thermalStatusText = when (thermalStatus) {
+            PowerManager.THERMAL_STATUS_NONE -> "Normal"
+            PowerManager.THERMAL_STATUS_LIGHT -> "Sedikit meningkat"
+            PowerManager.THERMAL_STATUS_MODERATE -> "Sedang"
+            PowerManager.THERMAL_STATUS_SEVERE -> "Panas tinggi"
+            PowerManager.THERMAL_STATUS_CRITICAL -> "Kritis"
+            PowerManager.THERMAL_STATUS_EMERGENCY -> "Darurat"
+            PowerManager.THERMAL_STATUS_SHUTDOWN -> "Menuju shutdown"
+            else -> "Tidak tersedia"
         }
-        val readinessText = buildString {
-            append("STATUS PERANGKAT • $thermalStatusText • $powerModeText")
-            if (memoryInfo.lowMemory) append("\nPeringatan: Android melaporkan kondisi RAM rendah.")
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q &&
-                powerManager.currentThermalStatus >= PowerManager.THERMAL_STATUS_SEVERE) {
-                append("\nPeringatan: perangkat panas. Dinginkan sebelum bermain.")
+        val powerModeText = if (powerManager.isPowerSaveMode) "Hemat daya aktif" else "Hemat daya nonaktif"
+        val systemPanel = premiumCard().apply {
+            addView(label("Device & System", 16f, Color.WHITE, true))
+            addView(label("RAM TERSEDIA", 9f, cyan, true))
+            addView(label("$availableRamMb MB / $totalRamMb MB", 13f, Color.WHITE, true))
+            addView(label("BATTERY TEMPERATURE", 9f, cyan, true))
+            addView(label(batteryTemperatureText, 13f, Color.WHITE, true))
+            addView(label("THERMAL STATUS", 9f, cyan, true))
+            addView(label(thermalStatusText, 13f, Color.WHITE, true))
+            addView(label("POWER MODE", 9f, cyan, true))
+            addView(label(powerModeText, 12f, Color.WHITE))
+            addView(label("SELECTED GAME", 9f, cyan, true))
+            addView(label(selectedGameName, 12f, Color.WHITE, true))
+            if (memoryInfo.lowMemory || thermalStatus >= PowerManager.THERMAL_STATUS_SEVERE) {
+                addView(label("PERINGATAN: Perangkat membutuhkan perhatian sebelum bermain.",
+                    10f, 0xFFFFB74D.toInt(), true))
             }
+            addView(View(this@MainActivity), LinearLayout.LayoutParams(1, 0, 1f))
+            addView(button("REFRESH SYSTEM DATA") { verifyUserAccess { showDashboard() } })
         }
-        content.addView(label(readinessText, 12f, if (memoryInfo.lowMemory ||
-            (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q &&
-                powerManager.currentThermalStatus >= PowerManager.THERMAL_STATUS_SEVERE)) 0xFFFFB74D.toInt() else cyan, true))
-        content.addView(label(
-            "RAM, suhu baterai, status termal, dan mode hemat daya dibaca dari Android saat dashboard dibuka. FPS/CPU/GPU real-time tidak tersedia secara universal untuk aplikasi biasa.",
-            11f, Color.LTGRAY
-        ))
-        content.addView(button("REFRESH SYSTEM METRICS") { verifyUserAccess { showDashboard() } })
-        content.addView(label("GAME LIBRARY", 17f, Color.WHITE, true))
-        content.addView(button("OPEN GAME LIBRARY") { showGameLibrary() })
-        val dashboardScroll = ScrollView(this).apply {
+        lower.addView(systemPanel, LinearLayout.LayoutParams(0, dp(310), 1f))
+        main.addView(lower, LinearLayout.LayoutParams(-1, 0, 1f))
+        main.addView(label("NOVA FPS BOOSTER  •  Android system metrics  •  FPS is shown only when a valid source is available",
+            9f, Color.GRAY))
+        val scroll = ScrollView(this).apply {
             isFillViewport = true
             clipToPadding = false
-            addView(content)
+            addView(main)
         }
-        root.addView(dashboardScroll, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f))
+        root.addView(scroll, LinearLayout.LayoutParams(0, -1, 1f))
         setContentView(root)
     }
-
 
     private fun createSectionPage(title: String, subtitle: String): LinearLayout {
         val root = LinearLayout(this).apply {
