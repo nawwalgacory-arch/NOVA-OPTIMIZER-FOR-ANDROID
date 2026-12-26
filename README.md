@@ -11,14 +11,14 @@ Android-first gaming utility with a landscape black/cyan dashboard.
 
 ### DEV APK
 - `DEVELOPER_NOVA_BOOSTER` opens the Developer License Key Center prototype.
-- `SUPPORT_NOVA_BOOSTER` opens only Advanced Optimizer and Graphics Unlock Center.
+- Support access is activated with a server-issued SUPPORT license key from the separate Support License Login.
 - Support cannot inherit Developer authorization or open Key Center.
 - Developer authorization resets whenever the special-access gate is opened.
 
 ## Support Booster prototype
 - Advanced Optimizer profiles: SMART, PERFORMANCE, EXTREME.
 - Graphics presets: STANDARD, VIVID, HD, ULTRA.
-- Selections and three-month expiry currently use local storage; expiry is not account-bound or tamper-resistant.
+- Support access requires a server-validated SUPPORT license. Advanced Optimizer and Graphics Unlock Center revalidate before opening.
 
 ## Current app behavior
 - Game library detects Android apps marked as games; if none are reported, it falls back to launchable apps.
@@ -35,9 +35,9 @@ Android-first gaming utility with a landscape black/cyan dashboard.
 A normal third-party Android app cannot universally force GPU clocks, unlock a game's FPS cap, change another app's rendering pipeline, or safely terminate arbitrary background processes. Performance depends on device-maker APIs, Android version, game support, and user-granted privileges.
 
 ## License system
-The local Developer/Support keys and Key Center are prototypes only, not secure for production. A Supabase backend foundation is now in `supabase/`: database migration and Edge Functions for first activation, expiry, device limits, key creation, listing, and revocation. See [supabase/README.md](supabase/README.md).
+The Supabase backend in `supabase/` supports first activation, server-time expiry, device limits, revocation, and distinct USER/SUPPORT tiers. The Android app now has USER activation and SUPPORT license login screens. License keys are encrypted locally with Android Keystore; the app revalidates on launch/resume, every 60 seconds while open, and before Support-only screens. An expired/revoked USER session returns to license activation; an expired/revoked SUPPORT session is cleared and its restricted features are locked. See [supabase/README.md](supabase/README.md).
 
-**Not connected yet:** the account owner must create the Supabase project. After that, its URL and publishable key can be configured in Android. The service-role key and admin secret must remain server-side. The Android USER activation screen and DEV admin interface still need to be connected. Current debug APKs are not production-secure.
+**Still required before live activation:** the account owner must create/configure the Supabase project, run all three SQL migrations, deploy the five Edge Functions, and set the GitHub Actions repository secrets `NOVA_SUPABASE_URL` and `NOVA_SUPABASE_ANON_KEY`. The service-role key and admin secret must remain server-side. The DEV Key Center is still a local demo; its real admin issuance/list/revoke interface is not yet connected. Current APKs are debug builds and are not production-signed.
 
 ## Build
 Use JDK 17 and Android SDK 35.
@@ -45,4 +45,4 @@ Use JDK 17 and Android SDK 35.
 - DEV: `gradle --no-daemon assembleDevDebug`
 - Both: `gradle --no-daemon assembleUserDebug assembleDevDebug`
 
-GitHub Actions builds both debug APK variants on pushes to `main`.
+GitHub Actions builds both debug APK variants on pushes to `main`. Add the two public Supabase client values as repository Actions secrets so new APKs can contact the license server. Local builds can use `NOVA_SUPABASE_URL` and `NOVA_SUPABASE_ANON_KEY` in the user's Gradle properties.
