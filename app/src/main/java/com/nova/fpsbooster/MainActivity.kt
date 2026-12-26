@@ -598,17 +598,48 @@ class MainActivity : Activity() {
     }
 
     private fun showMonitorPage() {
-        val body = createSectionPage("SYSTEM MONITOR", "Ringkasan informasi yang dapat dibaca Android.")
+        val body = createSectionPage("SYSTEM MONITOR", "Informasi perangkat yang dapat dibaca Android.")
         val memory = ActivityManager.MemoryInfo()
         (getSystemService(ACTIVITY_SERVICE) as ActivityManager).getMemoryInfo(memory)
+        val totalRamMb = memory.totalMem / (1024L * 1024L)
+        val availableRamMb = memory.availMem / (1024L * 1024L)
+        val usedRamPercent = if (totalRamMb > 0L) {
+            (((totalRamMb - availableRamMb) * 100L) / totalRamMb).toInt().coerceIn(0, 100)
+        } else 0
+
         val battery = registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
         val temp = battery?.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, -1) ?: -1
         val tempText = if (temp >= 0) String.format(Locale.ROOT, "%.1f °C", temp / 10f) else "Tidak tersedia"
+        val level = battery?.getIntExtra(BatteryManager.EXTRA_LEVEL, -1) ?: -1
+        val scale = battery?.getIntExtra(BatteryManager.EXTRA_SCALE, -1) ?: -1
+        val batteryPercent = if (level >= 0 && scale > 0) {
+            (level * 100 / scale).coerceIn(0, 100)
+        } else null
+
+        val powerManager = getSystemService(POWER_SERVICE) as PowerManager
+        val thermalText = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            when (powerManager.currentThermalStatus) {
+                PowerManager.THERMAL_STATUS_NONE -> "Normal"
+                PowerManager.THERMAL_STATUS_LIGHT -> "Sedikit meningkat"
+                PowerManager.THERMAL_STATUS_MODERATE -> "Sedang"
+                PowerManager.THERMAL_STATUS_SEVERE -> "Panas tinggi"
+                PowerManager.THERMAL_STATUS_CRITICAL -> "Kritis"
+                PowerManager.THERMAL_STATUS_EMERGENCY -> "Darurat"
+                PowerManager.THERMAL_STATUS_SHUTDOWN -> "Menuju shutdown"
+                else -> "Tidak diketahui"
+            }
+        } else "Tidak didukung Android versi ini"
+
         body.addView(label("CPU  •  Data real-time tidak tersedia secara universal", 15f, Color.WHITE, true))
         body.addView(label("GPU  •  Data real-time tidak tersedia secara universal", 15f, Color.WHITE, true))
-        body.addView(label("RAM tersedia  •  ${memory.availMem / (1024L * 1024L)} MB", 15f, cyan, true))
+        body.addView(label("RAM terpakai  •  ${usedRamPercent}% (${totalRamMb - availableRamMb} MB)", 15f, cyan, true))
+        body.addView(label("RAM tersedia  •  $availableRamMb / $totalRamMb MB", 15f, cyan, true))
+        body.addView(label("Baterai  •  ${batteryPercent?.let { "$it%" } ?: "Tidak tersedia"}", 15f, cyan, true))
         body.addView(label("Suhu baterai  •  $tempText", 15f, cyan, true))
-        body.addView(label("FPS  •  Tidak diukur oleh aplikasi ini", 15f, Color.WHITE, true))
+        body.addView(label("Status termal  •  $thermalText", 15f, if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q &&
+            powerManager.currentThermalStatus >= PowerManager.THERMAL_STATUS_SEVERE) 0xFFFFB74D.toInt() else cyan, true))
+        body.addView(label("Hemat daya  •  ${if (powerManager.isPowerSaveMode) "Aktif" else "Tidak aktif"}", 15f, Color.WHITE, true))
+        body.addView(label("FPS  •  Belum diukur; Android tidak menyediakan data FPS semua game untuk aplikasi biasa.", 13f, Color.LTGRAY))
         body.addView(button("REFRESH") { showMonitorPage() })
     }
 
