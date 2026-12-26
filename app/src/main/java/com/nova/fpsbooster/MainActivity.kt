@@ -103,6 +103,28 @@ class MainActivity : Activity() {
         }
     }
 
+    private fun verifyUserAccess(onValid: () -> Unit) {
+        if (BuildConfig.DEV_EDITION) {
+            onValid()
+            return
+        }
+        if (licenseClient.activeTier() != "USER") {
+            showLicenseActivation("USER")
+            return
+        }
+        licenseClient.revalidate { result ->
+            if (result.ok && result.tier == "USER") {
+                onValid()
+            } else {
+                if (result.reason in setOf("expired", "revoked", "not_activated_on_device", "invalid_key")) {
+                    licenseClient.clear()
+                    Toast.makeText(this, "Lisensi USER berakhir atau dicabut. Kamu otomatis keluar.", Toast.LENGTH_LONG).show()
+                }
+                showLicenseActivation("USER", "Lisensi tidak dapat diverifikasi. Periksa koneksi internet.")
+            }
+        }
+    }
+
     private fun verifySupportAccess(onValid: () -> Unit) {
         if (!BuildConfig.DEV_EDITION || licenseClient.activeTier() != "SUPPORT") {
             showDashboard()
@@ -274,14 +296,14 @@ class MainActivity : Activity() {
             "RAM, suhu baterai, status termal, dan mode hemat daya dibaca dari Android saat dashboard dibuka. FPS/CPU/GPU real-time tidak tersedia secara universal untuk aplikasi biasa.",
             11f, Color.LTGRAY
         ))
-        content.addView(button("REFRESH SYSTEM METRICS") { showDashboard() })
+        content.addView(button("REFRESH SYSTEM METRICS") { verifyUserAccess { showDashboard() } })
         content.addView(label("DNS TUNER • NO VPN", 17f, cyan, true))
         content.addView(label(
             "Tes respons DNS sistem. Pilihan Private DNS: Cloudflare (one.one.one.one), Google (dns.google), Quad9 (dns.quad9.net). Penerapan dilakukan melalui pengaturan Android.",
             11f, Color.LTGRAY
         ))
-        content.addView(button("ONE-CLICK DNS TUNER • CHOOSE DNS") { showDnsChoices() })
-        content.addView(button("TEST CURRENT DNS RESPONSE") { testCurrentDns() })
+        content.addView(button("ONE-CLICK DNS TUNER • CHOOSE DNS") { verifyUserAccess { showDnsChoices() } })
+        content.addView(button("TEST CURRENT DNS RESPONSE") { verifyUserAccess { testCurrentDns() } })
         content.addView(label("SELECT A GAME / APP", 17f, Color.WHITE, true))
         val searchInput = EditText(this).apply {
             hint = "Search game or app"
@@ -341,6 +363,10 @@ class MainActivity : Activity() {
     }
 
     private fun optimizeAndLaunch() {
+        verifyUserAccess { performOptimizeAndLaunch() }
+    }
+
+    private fun performOptimizeAndLaunch() {
         val pkg = selectedPackage
         if (pkg == null) {
             status.text = "Select a game first."
