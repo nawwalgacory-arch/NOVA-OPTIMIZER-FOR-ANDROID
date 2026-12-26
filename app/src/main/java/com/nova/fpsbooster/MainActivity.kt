@@ -693,16 +693,59 @@ class MainActivity : Activity() {
     }
 
     private fun showSettingsPage() {
-        val body = createSectionPage("Settings", "Atur preferensi NOVA FPS BOOSTER."); val prefs = getSharedPreferences("nova_ui_preferences", MODE_PRIVATE)
-        fun row(title: String, detail: String, action: () -> Unit) { val card = premiumCard(); card.addView(label(title, 15f, Color.WHITE, true)); card.addView(label(detail, 10f, Color.LTGRAY)); card.setOnClickListener { action() }; body.addView(card, LinearLayout.LayoutParams(-1, dp(64)).apply { bottomMargin = dp(7) }) }
-        row("Language", "English / Bahasa Indonesia") { val options = arrayOf("English", "Bahasa Indonesia"); AlertDialog.Builder(this).setTitle("Language").setItems(options) { _, i -> prefs.edit().putString("language", options[i]).apply() }.show() }
-        row("Clear Cache", "Bersihkan cache sementara aplikasi") { AlertDialog.Builder(this).setTitle("Clear Cache").setMessage("Bersihkan cache sementara NOVA?").setNegativeButton("BATAL", null).setPositiveButton("CLEAR") { _, _ -> cacheDir.listFiles()?.forEach { it.deleteRecursively() }; Toast.makeText(this, "Cache sementara dibersihkan.", Toast.LENGTH_SHORT).show() }.show() }
-        row("Performance Mode", "Balanced / Performance / Power Saving") { val options = arrayOf("Balanced", "Performance", "Power Saving"); AlertDialog.Builder(this).setTitle("Performance Mode").setItems(options) { _, i -> prefs.edit().putString("performance_mode", options[i]).apply(); Toast.makeText(this, "Preferensi disimpan; Android tetap mengatur performa.", Toast.LENGTH_LONG).show() }.show() }
-        row("Overheat Protection", "Pemantauan status termal Android") { val on = prefs.getBoolean("overheat_protection", true); prefs.edit().putBoolean("overheat_protection", !on).apply(); Toast.makeText(this, if (!on) "Pemantauan aktif." else "Pemantauan nonaktif.", Toast.LENGTH_SHORT).show() }
-        row("Notifications", "Notifikasi penting aplikasi") { Toast.makeText(this, "Notifikasi mengikuti izin Android.", Toast.LENGTH_SHORT).show() }
-        row("Floating Panel", "Izin tampil di atas aplikasi lain") { if (!Settings.canDrawOverlays(this)) try { startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, android.net.Uri.parse("package:$packageName"))) } catch (_: Exception) { Toast.makeText(this, "Pengaturan overlay tidak tersedia.", Toast.LENGTH_LONG).show() } else Toast.makeText(this, "Izin overlay tersedia.", Toast.LENGTH_SHORT).show() }
-        row("Performance Overlay", "Data hanya tampil jika tersedia dari perangkat") { Toast.makeText(this, "FPS/CPU/GPU memerlukan sumber data yang didukung.", Toast.LENGTH_LONG).show() }
-        row("About NOVA FPS BOOSTER", "Version " + BuildConfig.VERSION_NAME) { AlertDialog.Builder(this).setTitle("NOVA FPS BOOSTER").setMessage("Version " + BuildConfig.VERSION_NAME).setPositiveButton("OK", null).show() }
+        val body = createSectionPage("Settings", "Customize your app preference")
+        val prefs = getSharedPreferences("nova_ui_preferences", MODE_PRIVATE)
+        val columns = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        val left = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        val right = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        columns.addView(left, LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = dp(6) })
+        columns.addView(right, LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = dp(6) })
+        fun settingCard(parent: LinearLayout, icon: String, title: String, detail: String, value: String = "", action: () -> Unit) {
+            val card = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(dp(12), dp(9), dp(12), dp(9)); isClickable = true; isFocusable = true; background = GradientDrawable(GradientDrawable.Orientation.TL_BR, intArrayOf(Color.rgb(10, 27, 45), Color.rgb(7, 16, 29))).apply { cornerRadius = dp(14).toFloat(); setStroke(dp(1), Color.rgb(35, 65, 105)) } }
+            card.addView(label(icon, 27f, cyan, true), LinearLayout.LayoutParams(dp(48), -2))
+            val textBlock = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; addView(label(title, 14f, Color.WHITE, true)); addView(label(detail, 10f, Color.LTGRAY)) }
+            card.addView(textBlock, LinearLayout.LayoutParams(0, -2, 1f))
+            if (value.isNotEmpty()) card.addView(label(value, 11f, cyan, true).apply { gravity = Gravity.CENTER; background = GradientDrawable().apply { setColor(Color.rgb(7, 42, 78)); cornerRadius = dp(10).toFloat(); setStroke(dp(1), Color.rgb(0, 112, 210)) } })
+            card.setOnClickListener { action() }
+            parent.addView(card, LinearLayout.LayoutParams(-1, dp(72)).apply { bottomMargin = dp(8) })
+        }
+        fun toggleCard(parent: LinearLayout, icon: String, title: String, detail: String, key: String, defaultValue: Boolean, onEnable: (() -> Unit)? = null) {
+            val enabled = prefs.getBoolean(key, defaultValue)
+            val state = if (enabled) "ON" else "OFF"
+            settingCard(parent, icon, title, detail, state) {
+                val next = !prefs.getBoolean(key, defaultValue)
+                if (next && onEnable != null) onEnable() else prefs.edit().putBoolean(key, next).apply()
+                showSettingsPage()
+            }
+        }
+        settingCard(left, "◎", "Language", "Choose your preferred language", prefs.getString("language", "English") ?: "English") {
+            val options = arrayOf("English", "Bahasa Indonesia")
+            AlertDialog.Builder(this).setTitle("Language").setItems(options) { _, index -> prefs.edit().putString("language", options[index]).apply(); showSettingsPage() }.show()
+        }
+        settingCard(left, "▤", "Clear Cache", "Free up temporary app storage", "CLEAR") {
+            AlertDialog.Builder(this).setTitle("Clear Cache").setMessage("Remove temporary NOVA cache files?").setNegativeButton("CANCEL", null).setPositiveButton("CLEAR") { _, _ ->
+                val count = cacheDir.listFiles()?.count { it.deleteRecursively() } ?: 0
+                Toast.makeText(this, "Temporary cache cleared ($count items).", Toast.LENGTH_SHORT).show()
+            }.show()
+        }
+        settingCard(left, "↗", "Performance Mode", "Choose the preferred profile", prefs.getString("performance_mode", "Balanced") ?: "Balanced") {
+            val options = arrayOf("Balanced", "Performance", "Power Saving")
+            AlertDialog.Builder(this).setTitle("Performance Mode").setItems(options) { _, index -> prefs.edit().putString("performance_mode", options[index]).apply(); showSettingsPage() }.show()
+        }
+        toggleCard(left, "♨", "Overheat Protection", "Monitor Android thermal status", "overheat_protection", true)
+        toggleCard(right, "♟", "Notifications", "Important app notifications", "notifications_enabled", true) {
+            try { startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, packageName)) } catch (_: Exception) { Toast.makeText(this, "Open Android app notification settings manually.", Toast.LENGTH_LONG).show() }
+        }
+        toggleCard(right, "⚡", "Auto Boost", "Remember Auto Boost preference", "auto_boost", false)
+        toggleCard(right, "🎮", "Floating Panel", "Allow display over other apps", "floating_panel_enabled", false) {
+            if (!Settings.canDrawOverlays(this)) {
+                try { startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, android.net.Uri.parse("package:$packageName"))) } catch (_: Exception) { Toast.makeText(this, "Overlay permission settings unavailable.", Toast.LENGTH_LONG).show() }
+            } else { prefs.edit().putBoolean("floating_panel_enabled", true).apply(); Toast.makeText(this, "Overlay permission is available.", Toast.LENGTH_SHORT).show() }
+        }
+        settingCard(right, "▥", "Performance Overlay", "Show supported performance information", "OPEN  ›") { showMonitorPage() }
+        body.addView(columns, LinearLayout.LayoutParams(-1, -2))
+        val about = premiumCard().apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; addView(label("ⓘ", 34f, cyan, true), LinearLayout.LayoutParams(dp(58), -2)); val details = LinearLayout(this@MainActivity).apply { orientation = LinearLayout.VERTICAL; addView(label("About NOVA FPS BOOSTER", 15f, Color.WHITE, true)); addView(label("Version: ${BuildConfig.VERSION_NAME}", 11f, Color.LTGRAY)); addView(label("Developer: NOVA", 11f, Color.LTGRAY)); addView(label("NOVA FPS BOOSTER for Android", 10f, Color.LTGRAY)) }; addView(details, LinearLayout.LayoutParams(0, -2, 1f)); addView(button("CHECK UPDATE") { Toast.makeText(this@MainActivity, "Update check is not configured yet.", Toast.LENGTH_LONG).show() }) }
+        body.addView(about, LinearLayout.LayoutParams(-1, dp(100)).apply { topMargin = dp(2) })
     }
 
     private fun showBatteryPage() {
