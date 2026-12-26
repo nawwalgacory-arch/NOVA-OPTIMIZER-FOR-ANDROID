@@ -17,8 +17,9 @@ Android-first gaming utility with a landscape black/cyan dashboard.
 
 ## Support Booster prototype
 - Advanced Optimizer profiles: SMART, PERFORMANCE, EXTREME.
-- Graphics presets: STANDARD, VIVID, HD, ULTRA.
+- Graphics presets: STANDARD, VIVID, HD, ULTRA, SUPER EKD (highest visual preset). SUPER EKD is a visual profile target; it does not provide universal 4K upscaling or DLSS processing.
 - Support access requires a server-validated SUPPORT license. Advanced Optimizer and Graphics Unlock Center revalidate before opening.
+- Floating Panel reports BELUM BOOST, BOOSTING…, SUDAH BOOST, or BOOST GAGAL. SUDAH BOOST means NOVA completed its supported system checks before launching the selected game; it does not mean CPU/GPU overclocking or guaranteed FPS gains. The status resets when the selected game changes or the service restarts.
 
 ## Current app behavior
 - Game library detects Android apps marked as games; if none are reported, it falls back to launchable apps.
