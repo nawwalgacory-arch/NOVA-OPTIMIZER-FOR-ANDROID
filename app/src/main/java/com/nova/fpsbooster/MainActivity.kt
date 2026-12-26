@@ -362,8 +362,9 @@ class MainActivity : Activity() {
             val radius = dp(30).toFloat()
             val bounds = RectF(cx - radius, cy - radius, cx + radius, cy + radius)
             canvas.drawArc(bounds, 0f, 360f, false, trackPaint)
-            if (percent != null) {
-                canvas.drawArc(bounds, -90f, 3.6f * percent.coerceIn(0, 100), false, arcPaint)
+            val currentPercent = percent
+            if (currentPercent != null) {
+                canvas.drawArc(bounds, -90f, 3.6f * currentPercent.coerceIn(0, 100), false, arcPaint)
             } else {
                 valuePaint.color = Color.LTGRAY
             }
