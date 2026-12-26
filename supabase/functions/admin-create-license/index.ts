@@ -1,0 +1,45 @@
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+
+function randomKey(): string {
+  const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+  const bytes = crypto.getRandomValues(new Uint8Array(20));
+  const parts = Array.from(bytes, (b) => alphabet[b % alphabet.length]);
+  return "NOVA-" + parts.join("").match(/.{1,5}/g)!.join("-");
+}
+
+async function sha256(value: string): Promise<string> {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
+  return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+Deno.serve(async (req) => {
+  if (req.method !== "POST") return Response.json({ error: "method_not_allowed" }, { status: 405 });
+  const expected = Deno.env.get("NOVA_ADMIN_SECRET");
+  if (!expected || req.headers.get("x-nova-admin-secret") !== expected) {
+    return Response.json({ error: "unauthorized" }, { status: 401 });
+  }
+
+  try {
+    const { durationDays, deviceLimit = 1 } = await req.json();
+    if (!Number.isInteger(durationDays) || durationDays < 1 || durationDays > 3650 ||
+        !Number.isInteger(deviceLimit) || deviceLimit < 1 || deviceLimit > 100) {
+      return Response.json({ error: "invalid_parameters" }, { status: 400 });
+    }
+
+    const url = Deno.env.get("SUPABASE_URL")!;
+    const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+    const supabase = createClient(url, serviceKey, { auth: { persistSession: false } });
+    const licenseKey = randomKey();
+    const { error } = await supabase.from("licenses").insert({
+      key_hash: await sha256(licenseKey),
+      duration_days: durationDays,
+      device_limit: deviceLimit,
+    });
+    if (error) throw error;
+
+    // The plaintext key is returned once only; the database stores only its hash.
+    return Response.json({ ok: true, licenseKey, durationDays, deviceLimit }, { status: 201 });
+  } catch (_error) {
+    return Response.json({ error: "server_error" }, { status: 500 });
+  }
+});
