@@ -20,20 +20,14 @@ jobs:
         with:
           accept-android-sdk-licenses: true
           packages: 'platform-tools platforms;android-35 build-tools;35.0.0'
-      - name: Build USER and DEV APKs
+      - name: Build universal NOVA APK
         env:
           NOVA_SUPABASE_URL: ${{ secrets.NOVA_SUPABASE_URL }}
           NOVA_SUPABASE_ANON_KEY: ${{ secrets.NOVA_SUPABASE_ANON_KEY }}
-        run: gradle --no-daemon assembleUserDebug assembleDevDebug -PNOVA_SUPABASE_URL="$NOVA_SUPABASE_URL" -PNOVA_SUPABASE_ANON_KEY="$NOVA_SUPABASE_ANON_KEY"
-      - name: Upload USER APK
+        run: gradle --no-daemon assembleDebug -PNOVA_SUPABASE_URL="$NOVA_SUPABASE_URL" -PNOVA_SUPABASE_ANON_KEY="$NOVA_SUPABASE_ANON_KEY"
+      - name: Upload universal APK
         uses: actions/upload-artifact@v4
         with:
-          name: NOVA-FPS-BOOSTER-USER
-          path: app/build/outputs/apk/user/debug/app-user-debug.apk
-          if-no-files-found: error
-      - name: Upload DEV APK
-        uses: actions/upload-artifact@v4
-        with:
-          name: NOVA-FPS-BOOSTER-DEV
-          path: app/build/outputs/apk/dev/debug/app-dev-debug.apk
+          name: NOVA-FPS-BOOSTER
+          path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
