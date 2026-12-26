@@ -24,6 +24,7 @@ class FloatingPanelService : Service() {
     private var cpuValue: TextView? = null
     private var gpuValue: TextView? = null
     private var batteryValue: TextView? = null
+    private var boostStatusValue: TextView? = null
     private var targetPackage: String? = null
     private var previousCpu: LongArray? = null
     private val handler = Handler(Looper.getMainLooper())
@@ -64,8 +65,25 @@ class FloatingPanelService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        intent?.getStringExtra(EXTRA_TARGET_PACKAGE)?.let { targetPackage = it }
+        val incomingPackage = intent?.getStringExtra(EXTRA_TARGET_PACKAGE)
+        if (incomingPackage != null && incomingPackage != targetPackage) {
+            targetPackage = incomingPackage
+            updateBoostStatus("BELUM BOOST")
+        }
+        intent?.getStringExtra(EXTRA_BOOST_STATUS)?.let { updateBoostStatus(it) }
         return START_STICKY
+    }
+
+    private fun updateBoostStatus(value: String) {
+        boostStatusValue?.text = value
+        boostStatusValue?.setTextColor(
+            when (value) {
+                "SUDAH BOOST" -> Color.rgb(90, 235, 125)
+                "BOOSTING…" -> Color.rgb(255, 193, 7)
+                "BOOST GAGAL" -> Color.rgb(255, 90, 90)
+                else -> Color.LTGRAY
+            }
+        )
     }
 
     private fun buildPanel() {
@@ -188,6 +206,25 @@ class FloatingPanelService : Service() {
             }
             batteryRow.addView(batteryValue)
             addView(batteryRow)
+
+            val boostStatusRow = LinearLayout(this@FloatingPanelService).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(dp(5), dp(5), dp(5), dp(5))
+                addView(TextView(this@FloatingPanelService).apply {
+                    text = "BOOST STATUS"
+                    textSize = 10f
+                    setTextColor(Color.LTGRAY)
+                }, LinearLayout.LayoutParams(0, -2, 1f))
+                boostStatusValue = TextView(this@FloatingPanelService).apply {
+                    text = "BELUM BOOST"
+                    textSize = 11f
+                    typeface = Typeface.DEFAULT_BOLD
+                    setTextColor(Color.LTGRAY)
+                }
+                addView(boostStatusValue)
+            }
+            addView(boostStatusRow)
 
             val opacityRow = LinearLayout(this@FloatingPanelService).apply {
                 orientation = LinearLayout.HORIZONTAL
@@ -318,5 +355,8 @@ class FloatingPanelService : Service() {
     }
     override fun onBind(intent: Intent?): IBinder? = null
 
-    companion object { const val EXTRA_TARGET_PACKAGE = "nova_target_game_package" }
+    companion object {
+        const val EXTRA_TARGET_PACKAGE = "nova_target_game_package"
+        const val EXTRA_BOOST_STATUS = "nova_boost_status"
+    }
 }
