@@ -194,10 +194,70 @@ class MainActivity : Activity() {
             addView(label("Status: ACTIVE", 16f, Color.GREEN, true))
             addView(label("Akses Support berlaku 3 bulan sejak aktivasi pertama.", 14f))
             addView(label("Berakhir: ${formatter.format(Date(expiresAt))}", 14f, cyan, true))
-            addView(label("Catatan: prototipe ini menyimpan masa aktif di perangkat. Validasi akun/server diperlukan untuk perlindungan produksi.", 12f, Color.LTGRAY))
+            addView(label("Pilih sistem Support Booster:", 15f, Color.WHITE, true))
+            addView(button("ADVANCED OPTIMIZER") { showSupportOptimizer() })
+            addView(button("GRAPHICS UNLOCK CENTER") { showGraphicsLab() })
+            addView(label("Catatan: pilihan profil adalah konfigurasi/rekomendasi. Android tidak mengizinkan aplikasi biasa memaksa FPS atau mengubah render grafis game lain.", 12f, Color.LTGRAY))
+            addView(label("Prototipe masa aktif tersimpan lokal. Validasi akun/server dibutuhkan agar masa 3 bulan tidak dapat direset dengan menghapus data.", 12f, Color.LTGRAY))
             addView(button("BACK TO DASHBOARD") { showDashboard() })
         }
         setContentView(root)
+    }
+
+    private fun showSupportOptimizer() {
+        val prefs = getSharedPreferences("nova_support_access", MODE_PRIVATE)
+        val selected = prefs.getString("optimizer_profile", "SMART") ?: "SMART"
+        val descriptions = mapOf(
+            "SMART" to "Profil seimbang untuk penggunaan harian dan pengelolaan aplikasi.",
+            "PERFORMANCE" to "Prioritaskan game, tutup aktivitas yang tidak diperlukan secara manual, dan gunakan mode performa bawaan perangkat bila tersedia.",
+            "EXTREME" to "Profil rekomendasi agresif. Perhatikan suhu dan konsumsi baterai; tidak memaksa clock CPU/GPU."
+        )
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(24, 24, 24, 24)
+            setBackgroundColor(bg)
+            addView(label("SUPPORT • ADVANCED OPTIMIZER", 22f, cyan, true))
+            addView(label("Pilih profil optimasi", 15f, Color.WHITE, true))
+        }
+        listOf("SMART", "PERFORMANCE", "EXTREME").forEach { profile ->
+            root.addView(button(if (selected == profile) "✓ $profile" else profile) {
+                prefs.edit().putString("optimizer_profile", profile).apply()
+                showSupportOptimizer()
+            })
+        }
+        root.addView(label(descriptions[selected] ?: descriptions["SMART"]!!, 14f, Color.LTGRAY))
+        root.addView(label("Status: profil tersimpan. Tindakan sistem yang tidak diizinkan Android tidak akan dijalankan.", 12f, cyan))
+        root.addView(button("BACK") { activateSupportAccess() })
+        setContentView(root)
+    }
+
+    private fun showGraphicsLab() {
+        val prefs = getSharedPreferences("nova_support_access", MODE_PRIVATE)
+        val selected = prefs.getString("graphics_profile", "STANDARD") ?: "STANDARD"
+        val profiles = listOf("STANDARD", "VIVID", "HD", "ULTRA")
+        val details = mapOf(
+            "STANDARD" to "Tampilan standar dan kompatibilitas paling luas.",
+            "VIVID" to "Rekomendasi warna lebih hidup. Hasil bergantung pada pengaturan layar/game.",
+            "HD" to "Preset rekomendasi resolusi dan kualitas tekstur tinggi jika tersedia di dalam game.",
+            "ULTRA" to "Preset rekomendasi kualitas tertinggi jika didukung game dan perangkat. Dapat meningkatkan panas dan konsumsi baterai."
+        )
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(24, 24, 24, 24)
+            setBackgroundColor(bg)
+            addView(label("SUPPORT • GRAPHICS UNLOCK CENTER", 22f, cyan, true))
+            addView(label("Pilih preset grafis", 15f, Color.WHITE, true))
+        }
+        profiles.forEach { profile ->
+            root.addView(button(if (selected == profile) "✓ $profile" else profile) {
+                prefs.edit().putString("graphics_profile", profile).apply()
+                showGraphicsLab()
+            })
+        }
+        root.addView(label(details[selected] ?: details["STANDARD"]!!, 14f, Color.LTGRAY))
+        root.addView(label("Preset ini menyimpan pilihan dan panduan. Aplikasi tidak dapat membuka opsi grafis tersembunyi atau memaksa game lain berjalan pada HD/Ultra tanpa dukungan resmi game/GPU.", 12f, Color.LTGRAY))
+        root.addView(button("BACK") { activateSupportAccess() })
+        setContentView(ScrollView(this).apply { addView(root) })
     }
 
     private fun showKeyCenter() {
