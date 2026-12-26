@@ -10,7 +10,7 @@ Android-first gaming utility with a landscape black/cyan dashboard.
 - USER flavor has no Developer or Support access keys configured.
 
 ### DEV APK
-- `DEVELOPER_NOVA_BOOSTER` opens the Developer License Key Center prototype.
+- Developer access is checked by the server; its secret is not embedded in the APK. The Key Center remains a local demo until its admin operations are connected.
 - Support access is activated with a server-issued SUPPORT license key from the separate Support License Login.
 - Support cannot inherit Developer authorization or open Key Center.
 - Developer authorization resets whenever the special-access gate is opened.
