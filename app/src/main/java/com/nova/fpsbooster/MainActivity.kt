@@ -707,13 +707,15 @@ class MainActivity : Activity() {
         body.addView(button(if (enabled) "⚡  AUTO BOOST: ON" else "⚡  AUTO BOOST: OFF") { prefs.edit().putBoolean("auto_boost", !enabled).apply(); showOptimizerPage() })
     }
 
-    private fun startFloatingPanel() {
+    private fun startFloatingPanel(boostStatus: String = "BELUM BOOST") {
         if (!Settings.canDrawOverlays(this)) {
             Toast.makeText(this, "Izinkan NOVA tampil di atas aplikasi lain terlebih dahulu.", Toast.LENGTH_LONG).show()
             return
         }
         try {
-            val serviceIntent = Intent(this, FloatingPanelService::class.java).putExtra(FloatingPanelService.EXTRA_TARGET_PACKAGE, selectedPackage)
+            val serviceIntent = Intent(this, FloatingPanelService::class.java)
+                .putExtra(FloatingPanelService.EXTRA_TARGET_PACKAGE, selectedPackage)
+                .putExtra(FloatingPanelService.EXTRA_BOOST_STATUS, boostStatus)
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) startForegroundService(serviceIntent) else startService(serviceIntent)
         } catch (error: Exception) {
             Toast.makeText(this, "Floating Panel tidak dapat dijalankan: ${error.message ?: "kesalahan sistem"}", Toast.LENGTH_LONG).show()
@@ -919,6 +921,9 @@ class MainActivity : Activity() {
             gameList.addView(button(title) {
                 selectedPackage = app.packageName
                 status.text = "Selected: $name"
+                if (getSharedPreferences("nova_ui_preferences", MODE_PRIVATE).getBoolean("floating_panel_enabled", false)) {
+                    startFloatingPanel("BELUM BOOST")
+                }
                 loadGames()
             })
         }
@@ -957,6 +962,7 @@ class MainActivity : Activity() {
             packageManager.getApplicationInfo(pkg, 0)
         } catch (_: PackageManager.NameNotFoundException) {
             selectedPackage = null
+            if (getSharedPreferences("nova_ui_preferences", MODE_PRIVATE).getBoolean("floating_panel_enabled", false)) startFloatingPanel("BELUM BOOST")
             if (::status.isInitialized) status.text = "Game tidak lagi terpasang. Pilih game lain."
             showGameLibrary()
             return
@@ -1021,13 +1027,15 @@ class MainActivity : Activity() {
             append(" Android tetap mengatur CPU/GPU; NOVA tidak memaksa FPS atau menghentikan aplikasi lain.")
         }
         Toast.makeText(this, summary, Toast.LENGTH_LONG).show()
-        if (getSharedPreferences("nova_ui_preferences", MODE_PRIVATE).getBoolean("floating_panel_enabled", false)) startFloatingPanel()
+        val floatingPanelEnabled = getSharedPreferences("nova_ui_preferences", MODE_PRIVATE).getBoolean("floating_panel_enabled", false)
+        if (floatingPanelEnabled) startFloatingPanel("SUDAH BOOST")
         val launch = packageManager.getLaunchIntentForPackage(pkg)
         if (launch != null) {
             launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             if (::status.isInitialized) status.text = "Smart check selesai. Membuka $appName."
             startActivity(launch)
         } else {
+            if (floatingPanelEnabled) startFloatingPanel("BOOST GAGAL")
             if (::status.isInitialized) status.text = "Game ini tidak dapat dibuka."
         }
     }
