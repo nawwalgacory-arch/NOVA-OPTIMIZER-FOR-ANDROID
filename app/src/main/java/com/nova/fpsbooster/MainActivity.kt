@@ -165,7 +165,11 @@ class MainActivity : Activity() {
                         developerUnlocked = true
                         showKeyCenter()
                     }
-                    BuildConfig.DEV_EDITION && enteredKey == BuildConfig.SUPPORT_ACCESS_KEY -> activateSupportAccess()
+                    BuildConfig.DEV_EDITION && enteredKey == BuildConfig.SUPPORT_ACCESS_KEY -> {
+                        // Support access must never inherit a previously unlocked Developer session.
+                        developerUnlocked = false
+                        activateSupportAccess()
+                    }
                     else -> Toast.makeText(this@MainActivity, "Access key tidak valid.", Toast.LENGTH_SHORT).show()
                 }
             })
