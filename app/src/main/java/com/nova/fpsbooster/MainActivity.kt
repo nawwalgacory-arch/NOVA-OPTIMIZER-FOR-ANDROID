@@ -260,6 +260,101 @@ class MainActivity : Activity() {
         }
     }
 
+    private inner class FpsGraphView(context: Context) : View(context) {
+        private val gridPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.rgb(45, 62, 76)
+            strokeWidth = dp(1).toFloat()
+        }
+        private val axisPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.LTGRAY
+            textSize = 10f * resources.displayMetrics.scaledDensity
+        }
+        private val linePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = cyan
+            style = Paint.Style.STROKE
+            strokeWidth = dp(2).toFloat()
+            strokeCap = Paint.Cap.ROUND
+            strokeJoin = Paint.Join.ROUND
+        }
+        private val panelPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = panel
+        }
+        private val titlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.WHITE
+            textSize = 15f * resources.displayMetrics.scaledDensity
+            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+        }
+        private val valuePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = cyan
+            textSize = 17f * resources.displayMetrics.scaledDensity
+            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+            textAlign = Paint.Align.CENTER
+        }
+        private val hintPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.LTGRAY
+            textSize = 11f * resources.displayMetrics.scaledDensity
+            textAlign = Paint.Align.CENTER
+        }
+
+        // Hanya isi dengan sampel FPS game yang benar-benar terbaca.
+        private var fpsSamples: List<Int> = emptyList()
+
+        fun setFpsSamples(samples: List<Int>) {
+            fpsSamples = samples.takeLast(60).map { it.coerceIn(1, 150) }
+            invalidate()
+        }
+
+        override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+            setMeasuredDimension(
+                resolveSize(dp(560), widthMeasureSpec),
+                resolveSize(dp(260), heightMeasureSpec)
+            )
+        }
+
+        override fun onDraw(canvas: Canvas) {
+            super.onDraw(canvas)
+            val outer = RectF(dp(3).toFloat(), dp(3).toFloat(),
+                width - dp(3).toFloat(), height - dp(3).toFloat())
+            canvas.drawRoundRect(outer, dp(14).toFloat(), dp(14).toFloat(), panelPaint)
+            canvas.drawText("FPS GRAPH", dp(18).toFloat(), dp(28).toFloat(), titlePaint)
+
+            val badge = RectF(width - dp(112).toFloat(), dp(10).toFloat(),
+                width - dp(14).toFloat(), dp(42).toFloat())
+            val badgePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.rgb(8, 37, 52)
+            }
+            canvas.drawRoundRect(badge, dp(8).toFloat(), dp(8).toFloat(), badgePaint)
+            val current = fpsSamples.lastOrNull()?.let { "$it FPS" } ?: "N/A FPS"
+            canvas.drawText(current, badge.centerX(), badge.centerY() + dp(6).toFloat(), valuePaint)
+
+            val labels = intArrayOf(150, 120, 100, 90, 80, 50, 20, 10, 1)
+            val left = dp(42).toFloat()
+            val right = width - dp(16).toFloat()
+            val top = dp(58).toFloat()
+            val bottom = height - dp(24).toFloat()
+            val plotHeight = bottom - top
+            labels.forEachIndexed { index, value ->
+                val y = top + (plotHeight * index / (labels.size - 1))
+                canvas.drawText(value.toString(), dp(10).toFloat(), y + dp(4).toFloat(), axisPaint)
+                canvas.drawLine(left, y, right, y, gridPaint)
+            }
+
+            if (fpsSamples.isNotEmpty()) {
+                val path = android.graphics.Path()
+                fpsSamples.forEachIndexed { index, fps ->
+                    val x = if (fpsSamples.size == 1) right else
+                        left + (right - left) * index / (fpsSamples.size - 1)
+                    val y = bottom - ((fps - 1f) / 149f) * plotHeight
+                    if (index == 0) path.moveTo(x, y) else path.lineTo(x, y)
+                }
+                canvas.drawPath(path, linePaint)
+            } else {
+                canvas.drawText("Menunggu data FPS game yang valid",
+                    (left + right) / 2f, (top + bottom) / 2f, hintPaint)
+            }
+        }
+    }
+
     private fun label(text: String, size: Float, color: Int = Color.WHITE, bold: Boolean = false): TextView =
         TextView(this).apply {
             this.text = text
@@ -341,11 +436,10 @@ class MainActivity : Activity() {
             LinearLayout.LayoutParams(0, dp(126), 1f))
         stats.addView(CircularGaugeView(this, "RAM", ramUsedPercent, "$ramUsedPercent%"),
             LinearLayout.LayoutParams(0, dp(126), 1f))
-        stats.addView(CircularGaugeView(this, "FPS", null, "N/A"),
-            LinearLayout.LayoutParams(0, dp(126), 1f))
         stats.addView(CircularGaugeView(this, "BATTERY", batteryPercent, batteryPercent?.let { "$it%" } ?: "N/A"),
             LinearLayout.LayoutParams(0, dp(126), 1f))
         content.addView(stats, LinearLayout.LayoutParams(-1, dp(130)))
+        content.addView(FpsGraphView(this), LinearLayout.LayoutParams(-1, dp(260)))
         content.addView(label("RAM tersedia: $availableRamMb / $totalRamMb MB • Suhu baterai: $batteryTemperatureText", 11f, Color.LTGRAY))
         val powerManager = getSystemService(POWER_SERVICE) as PowerManager
         val powerModeText = if (powerManager.isPowerSaveMode) "Hemat daya AKTIF" else "Hemat daya nonaktif"
