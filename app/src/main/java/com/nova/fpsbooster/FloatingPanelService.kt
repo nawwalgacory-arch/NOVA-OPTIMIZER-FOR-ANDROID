@@ -45,7 +45,7 @@ class FloatingPanelService : Service() {
             val level = battery?.getIntExtra(BatteryManager.EXTRA_LEVEL, -1) ?: -1
             ramValue?.text = (memory.availMem / 1048576L).toString() + " MB"
             batteryValue?.text = if (level >= 0) level.toString() + "%" else "N/A"
-            cpuValue?.text = readCpuUsage()?.let { it.toString() + "%" } ?: "N/A"
+            cpuValue?.text = readCpuUsage()?.let { it.toString() + "%" } ?: "MEMBACA…"
             requestFpsSample()
             requestGpuSample()
             if (SystemClock.elapsedRealtime() - lastNetworkSampleAt >= 10_000L) requestNetworkSample()
@@ -78,7 +78,12 @@ class FloatingPanelService : Service() {
         val incomingPackage = intent?.getStringExtra(EXTRA_TARGET_PACKAGE)
         if (incomingPackage != null && incomingPackage != targetPackage) {
             targetPackage = incomingPackage
+            fpsValue?.text = "MENGUKUR…"
             updateBoostStatus("BELUM BOOST")
+        }
+        if (targetPackage != null) {
+            requestFpsSample()
+            requestGpuSample()
         }
         intent?.getStringExtra(EXTRA_BOOST_STATUS)?.let { updateBoostStatus(it) }
         return START_STICKY
@@ -537,10 +542,16 @@ class FloatingPanelService : Service() {
 
     private fun requestFpsSample() {
         val pkg = targetPackage
-        if (pkg.isNullOrBlank() || !fpsReadInProgress.compareAndSet(false, true)) {
-            if (pkg.isNullOrBlank()) fpsValue?.text = "N/A"
+        if (pkg.isNullOrBlank()) {
+            fpsValue?.text = "PILIH GAME"
             return
         }
+        if (!Shizuku.pingBinder() || Shizuku.checkSelfPermission() != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            fpsValue?.text = "IZIN SHIZUKU"
+            return
+        }
+        if (!fpsReadInProgress.compareAndSet(false, true)) return
+        fpsValue?.text = "MENGUKUR…"
         Thread {
             val fps = try {
                 if (Shizuku.pingBinder() &&
@@ -552,7 +563,7 @@ class FloatingPanelService : Service() {
                 fpsReadInProgress.set(false)
             }
             handler.post {
-                if (targetPackage == pkg) fpsValue?.text = fps?.let { "$it" } ?: "N/A"
+                if (targetPackage == pkg) fpsValue?.text = fps?.let { "$it" } ?: "TIDAK TERSEDIA"
             }
         }.start()
     }
@@ -629,7 +640,7 @@ class FloatingPanelService : Service() {
             } catch (_: Exception) { null } finally {
                 gpuReadInProgress.set(false)
             }
-            handler.post { gpuValue?.text = value?.let { "$it%" } ?: "N/A" }
+            handler.post { gpuValue?.text = value?.let { "$it%" } ?: if (Shizuku.pingBinder() && Shizuku.checkSelfPermission() == android.content.pm.PackageManager.PERMISSION_GRANTED) "TIDAK TERSEDIA" else "IZIN SHIZUKU" }
         }.start()
     }
 
@@ -639,8 +650,20 @@ class FloatingPanelService : Service() {
         if (!Shizuku.pingBinder() ||
             Shizuku.checkSelfPermission() != android.content.pm.PackageManager.PERMISSION_GRANTED
         ) return null
-        val command = "if [ -r /sys/class/kgsl/kgsl-3d0/gpubusy ]; then cat /sys/class/kgsl/kgsl-3d0/gpubusy; else for d in /sys/class/devfreq/*gpu* /sys/class/devfreq/*mali*; do if [ -r \"\$d/busy_time\" ] && [ -r \"\$d/total_time\" ]; then cat \"\$d/busy_time\"; cat \"\$d/total_time\"; break; fi; done; fi"
-        val output = runShizukuCommand(command) ?: return null
+        val command = "for f in /sys/class/kgsl/kgsl-3d0/gpubusy /sys/class/devfreq/*gpu*/busy_time /sys/class/devfreq/*mali*/busy_time; do if [ -r \"\$f\" ]; then cat \"\$f\"; case \"\$f\" in *gpubusy) ;; *) d=\$(dirname \"\$f\"); cat \"\$d/total_time\" 2>/dev/null ;; esac; break; fi; done"
+        val output = runShizukuCommand(command) ?: run {
+            // Some vendors allow app-UID access to the same counters without shell privileges.
+            val candidates = listOf(
+                "/sys/class/kgsl/kgsl-3d0/gpubusy",
+                "/sys/class/devfreq/gpu/busy_time",
+                "/sys/class/devfreq/gpu/total_time"
+            )
+            val direct = candidates.mapNotNull { path -> try {
+                java.io.File(path).takeIf { it.canRead() }?.readText()?.trim()?.toLongOrNull()
+            } catch (_: Exception) { null } }
+            if (direct.size >= 2) return longArrayOf(direct[direct.size - 2], direct.last())
+            return null
+        }
         val values = Regex("\\d+").findAll(output).mapNotNull { it.value.toLongOrNull() }.toList()
         if (values.size < 2) return null
         return longArrayOf(values[values.size - 2], values[values.size - 1])
