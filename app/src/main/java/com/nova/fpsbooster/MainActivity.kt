@@ -464,12 +464,13 @@ class MainActivity : Activity() {
         }
         nav.addView(label("N", 34f, cyan, true))
         nav.addView(label("NOVA\nFPS BOOSTER", 16f, Color.WHITE, true))
-        addNavButton(nav, "OVERVIEW") { showDashboard() }
-        addNavButton(nav, "GAME LIBRARY") { showGameLibrary() }
-        addNavButton(nav, "MONITOR") { showMonitorPage() }
-        if (BuildConfig.DEV_EDITION) {
-            addNavButton(nav, "KEY CENTER") { showDeveloper() }
-        }
+        addNavButton(nav, "⌂  OVERVIEW") { showDashboard() }
+        addNavButton(nav, "▦  GAME LIBRARY") { showGameLibrary() }
+        addNavButton(nav, "◉  SYSTEM MONITOR") { showMonitorPage() }
+        if (BuildConfig.DEV_EDITION) addNavButton(nav, "⚙  DEVELOPER") { showDeveloper() }
+        nav.addView(View(this), LinearLayout.LayoutParams(1, 0, 1f))
+        nav.addView(label(if (BuildConfig.DEV_EDITION) "DEV EDITION" else "USER EDITION",
+            9f, cyan, true).apply { gravity = Gravity.CENTER; setPadding(0, dp(10), 0, dp(6)) })
         root.addView(nav, LinearLayout.LayoutParams(dp(210), LinearLayout.LayoutParams.MATCH_PARENT))
 
         val content = LinearLayout(this).apply {
