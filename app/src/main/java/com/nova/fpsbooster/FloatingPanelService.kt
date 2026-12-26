@@ -304,13 +304,7 @@ class FloatingPanelService : Service() {
                     }
                     contentDescription = "Bersihkan cache sementara NOVA tanpa meninggalkan game"
                     setOnClickListener {
-                        val before = cacheDir.listFiles()?.sumOf { file ->
-                            fun sizeOf(f: java.io.File): Long =
-                                if (f.isFile) f.length() else f.listFiles()?.sumOf { sizeOf(it) } ?: 0L
-                            sizeOf(file)
-                        } ?: 0L
                         val deleted = cacheDir.listFiles()?.count { it.deleteRecursively() } ?: 0
-                        trimMemory(android.content.ComponentCallbacks2.TRIM_MEMORY_BACKGROUND)
                         System.gc()
                         android.widget.Toast.makeText(
                             this@FloatingPanelService,
