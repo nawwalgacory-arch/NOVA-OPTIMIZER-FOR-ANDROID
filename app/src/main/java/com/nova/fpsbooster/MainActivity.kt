@@ -1,6 +1,9 @@
 package com.nova.fpsbooster
 
 import android.app.Activity
+import android.app.ActivityManager
+import android.os.BatteryManager
+import android.content.IntentFilter
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.pm.ApplicationInfo
@@ -91,17 +94,38 @@ class MainActivity : Activity() {
         }
         content.addView(label("PERFORMANCE CONTROL CENTER", 22f, cyan, true))
         content.addView(label("ANDROID GAMING • SMART OPTIMIZATION", 12f, Color.LTGRAY))
+        val memoryInfo = ActivityManager.MemoryInfo()
+        (getSystemService(ACTIVITY_SERVICE) as ActivityManager).getMemoryInfo(memoryInfo)
+        val availableRamMb = memoryInfo.availMem / (1024L * 1024L)
+        val totalRamMb = memoryInfo.totalMem / (1024L * 1024L)
+        val batteryStatus = registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+        val batteryTemperature = batteryStatus?.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, -1) ?: -1
+        val batteryTemperatureText = if (batteryTemperature >= 0) {
+            String.format(Locale.ROOT, "%.1f °C", batteryTemperature / 10f)
+        } else {
+            "Unavailable"
+        }
         val stats = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        listOf("FPS" to "Not measured", "CPU" to "Device data*", "RAM" to "Memory status", "THERMAL" to "System status").forEach { (a, b) ->
+        listOf(
+            "FPS" to "Not measured",
+            "CPU" to "Not exposed",
+            "RAM FREE" to "$availableRamMb / $totalRamMb MB",
+            "BATTERY TEMP" to batteryTemperatureText
+        ).forEach { (a, b) ->
             val card = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
                 setBackgroundColor(panel)
-                addView(label(a, 16f, cyan, true))
+                addView(label(a, 14f, cyan, true))
                 addView(label(b, 12f, Color.LTGRAY))
             }
             stats.addView(card, LinearLayout.LayoutParams(0, 90, 1f).apply { setMargins(4, 4, 4, 4) })
         }
         content.addView(stats)
+        content.addView(label(
+            "RAM dan suhu baterai dibaca dari status sistem saat dashboard dibuka. FPS/CPU/GPU real-time tidak tersedia secara universal untuk aplikasi biasa.",
+            11f, Color.LTGRAY
+        ))
+        content.addView(button("REFRESH SYSTEM METRICS") { showDashboard() })
         content.addView(label("SELECT A GAME / APP", 17f, Color.WHITE, true))
         val searchInput = EditText(this).apply {
             hint = "Search game or app"
