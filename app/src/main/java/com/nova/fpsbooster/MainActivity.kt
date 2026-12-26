@@ -34,6 +34,7 @@ import android.view.Gravity
 import android.widget.Button
 import android.widget.EditText
 import android.widget.LinearLayout
+import android.widget.ImageView
 import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
@@ -487,14 +488,49 @@ class MainActivity : Activity() {
         val quickBoostCard = premiumCard()
         quickBoostCard.addView(sectionCaption("01  /  QUICK BOOST CENTER"))
         quickBoostCard.addView(label("READY FOR YOUR NEXT MATCH", 19f, Color.WHITE, true))
-        quickBoostCard.addView(label("GAME TERPILIH", 10f, cyan, true))
-        quickBoostCard.addView(label(selectedGameName, 16f, Color.WHITE, true))
         val screenRefreshRate = try { windowManager.defaultDisplay.refreshRate.toInt().coerceAtLeast(1) } catch (_: Exception) { 0 }
-        quickBoostCard.addView(label(
-            if (screenRefreshRate > 0) "BATAS REFRESH LAYAR • ${screenRefreshRate} Hz (potensi tampilan, bukan FPS game aktual)"
-            else "Refresh rate layar tidak tersedia",
-            11f, Color.LTGRAY
-        ))
+        val heroInfo = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(0, dp(6), 0, dp(8))
+        }
+        val gameIcon = ImageView(this).apply {
+            scaleType = ImageView.ScaleType.FIT_CENTER
+            setPadding(dp(5), dp(5), dp(5), dp(5))
+            background = GradientDrawable().apply {
+                cornerRadius = dp(13).toFloat()
+                setColor(Color.rgb(17, 47, 64))
+                setStroke(dp(1), Color.rgb(0, 150, 185))
+            }
+            val icon = selectedPackage?.let { pkg ->
+                try { packageManager.getApplicationIcon(pkg) } catch (_: Exception) { null }
+            }
+            if (icon != null) setImageDrawable(icon) else setImageResource(android.R.drawable.sym_def_app_icon)
+        }
+        heroInfo.addView(gameIcon, LinearLayout.LayoutParams(dp(54), dp(54)).apply {
+            marginEnd = dp(12)
+        })
+        val gameDetails = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        gameDetails.addView(label("GAME TERPILIH", 10f, cyan, true))
+        gameDetails.addView(label(selectedGameName, 15f, Color.WHITE, true))
+        gameDetails.addView(label("Siap dioptimalkan", 10f, Color.LTGRAY))
+        heroInfo.addView(gameDetails, LinearLayout.LayoutParams(0, -2, 1f))
+        val refreshCard = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            setPadding(dp(12), dp(7), dp(12), dp(7))
+            background = GradientDrawable().apply {
+                cornerRadius = dp(13).toFloat()
+                setColor(Color.rgb(7, 31, 45))
+                setStroke(dp(1), Color.rgb(0, 123, 157))
+            }
+        }
+        refreshCard.addView(label(if (screenRefreshRate > 0) "${screenRefreshRate} Hz" else "N/A",
+            20f, cyan, true).apply { gravity = Gravity.CENTER })
+        refreshCard.addView(label("REFRESH LAYAR", 9f, Color.LTGRAY, true).apply { gravity = Gravity.CENTER })
+        heroInfo.addView(refreshCard, LinearLayout.LayoutParams(dp(112), dp(62)))
+        quickBoostCard.addView(heroInfo)
+        quickBoostCard.addView(label("Refresh rate adalah potensi tampilan layar, bukan FPS aktual game.", 10f, Color.LTGRAY))
         quickBoostCard.addView(button("PILIH / GANTI GAME") { showGameLibrary() })
         quickBoostCard.addView(button("⚡  BOOST & OPEN GAME") { optimizeAndLaunch() }.apply {
             background = GradientDrawable().apply {
