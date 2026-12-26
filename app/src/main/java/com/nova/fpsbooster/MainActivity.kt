@@ -205,9 +205,15 @@ class MainActivity : Activity() {
             return
         }
 
-        val appName = packageManager.getApplicationLabel(
+        val selectedAppInfo = try {
             packageManager.getApplicationInfo(pkg, 0)
-        ).toString()
+        } catch (_: PackageManager.NameNotFoundException) {
+            selectedPackage = null
+            status.text = "Game tidak lagi terpasang. Pilih game lain."
+            loadGames()
+            return
+        }
+        val appName = packageManager.getApplicationLabel(selectedAppInfo).toString()
         val memoryInfo = ActivityManager.MemoryInfo()
         (getSystemService(ACTIVITY_SERVICE) as ActivityManager).getMemoryInfo(memoryInfo)
         val availableRamMb = memoryInfo.availMem / (1024L * 1024L)
