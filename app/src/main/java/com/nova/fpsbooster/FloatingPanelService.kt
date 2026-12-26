@@ -166,6 +166,34 @@ class FloatingPanelService : Service() {
                 topMargin = dp(4); bottomMargin = dp(8)
             })
 
+            val boostPrefs = getSharedPreferences("nova_floating_panel", MODE_PRIVATE)
+            var boostEnabled = boostPrefs.getBoolean("boost_enabled", false)
+            val boostButton = Button(this@FloatingPanelService).apply {
+                text = if (boostEnabled) "BOOST: ON" else "BOOST: OFF"
+                isAllCaps = false
+                textSize = 15f
+                typeface = Typeface.DEFAULT_BOLD
+                setTextColor(Color.WHITE)
+                background = GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,
+                    intArrayOf(Color.rgb(0, 105, 235), Color.rgb(0, 185, 235))).apply {
+                    cornerRadius = dp(10).toFloat()
+                }
+                setOnClickListener {
+                    if (boostEnabled) {
+                        boostEnabled = false
+                        boostPrefs.edit().putBoolean("boost_enabled", false).apply()
+                        text = "BOOST: OFF"
+                        updateBoostStatus("BOOST OFF")
+                    } else {
+                        boostEnabled = true
+                        boostPrefs.edit().putBoolean("boost_enabled", true).apply()
+                        text = "BOOST: ON"
+                        launchSelectedGame()
+                    }
+                }
+            }
+            addView(boostButton, LinearLayout.LayoutParams(-1, dp(42)).apply { topMargin = dp(5) })
+
             val grid = GridLayout(this@FloatingPanelService).apply {
                 columnCount = 2
                 rowCount = 2
@@ -265,19 +293,30 @@ class FloatingPanelService : Service() {
                     setTextColor(Color.rgb(0, 190, 255))
                 }, LinearLayout.LayoutParams(0, -2, 1f))
                 addView(Button(this@FloatingPanelService).apply {
-                    text = "OPEN"
+                    text = "CLEAN"
                     isAllCaps = false
                     textSize = 10f
                     setTextColor(Color.WHITE)
+                    background = GradientDrawable().apply {
+                        setColor(Color.rgb(0, 92, 150))
+                        cornerRadius = dp(8).toFloat()
+                        setStroke(dp(1), Color.rgb(0, 190, 255))
+                    }
+                    contentDescription = "Bersihkan cache sementara NOVA tanpa meninggalkan game"
                     setOnClickListener {
-                        try {
-                            val openCleaner = Intent(this@FloatingPanelService, MainActivity::class.java)
-                                .putExtra(MainActivity.EXTRA_OPEN_CLEANER, true)
-                                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
-                            startActivity(openCleaner)
-                        } catch (_: Exception) {
-                            android.widget.Toast.makeText(this@FloatingPanelService, "Cleaner tidak dapat dibuka.", android.widget.Toast.LENGTH_SHORT).show()
-                        }
+                        val before = cacheDir.listFiles()?.sumOf { file ->
+                            fun sizeOf(f: java.io.File): Long =
+                                if (f.isFile) f.length() else f.listFiles()?.sumOf { sizeOf(it) } ?: 0L
+                            sizeOf(file)
+                        } ?: 0L
+                        val deleted = cacheDir.listFiles()?.count { it.deleteRecursively() } ?: 0
+                        trimMemory(android.content.ComponentCallbacks2.TRIM_MEMORY_BACKGROUND)
+                        System.gc()
+                        android.widget.Toast.makeText(
+                            this@FloatingPanelService,
+                            "NOVA Cleaner selesai. Cache internal NOVA dibersihkan ($deleted item). Cache game lain tidak dapat dihapus oleh Android.",
+                            android.widget.Toast.LENGTH_LONG
+                        ).show()
                     }
                 })
             }
@@ -426,33 +465,7 @@ class FloatingPanelService : Service() {
             opacityRow.addView(opacityLabel, LinearLayout.LayoutParams(dp(38), -2))
             addView(opacityRow)
 
-            val boostPrefs = getSharedPreferences("nova_floating_panel", MODE_PRIVATE)
-            var boostEnabled = boostPrefs.getBoolean("boost_enabled", false)
-            val boostButton = Button(this@FloatingPanelService).apply {
-                text = if (boostEnabled) "BOOST: ON" else "BOOST: OFF"
-                isAllCaps = false
-                textSize = 15f
-                typeface = Typeface.DEFAULT_BOLD
-                setTextColor(Color.WHITE)
-                background = GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,
-                    intArrayOf(Color.rgb(0, 105, 235), Color.rgb(0, 185, 235))).apply {
-                    cornerRadius = dp(10).toFloat()
-                }
-                setOnClickListener {
-                    if (boostEnabled) {
-                        boostEnabled = false
-                        boostPrefs.edit().putBoolean("boost_enabled", false).apply()
-                        text = "BOOST: OFF"
-                        updateBoostStatus("BOOST OFF")
-                    } else {
-                        boostEnabled = true
-                        boostPrefs.edit().putBoolean("boost_enabled", true).apply()
-                        text = "BOOST: ON"
-                        launchSelectedGame()
-                    }
-                }
-            }
-            addView(boostButton, LinearLayout.LayoutParams(-1, dp(42)).apply { topMargin = dp(5) })
+
         }
 
         card.visibility = View.GONE
