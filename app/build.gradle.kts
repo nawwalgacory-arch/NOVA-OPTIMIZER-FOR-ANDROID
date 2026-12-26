@@ -16,26 +16,17 @@ android {
         versionCode = 2
         versionName = "1.1.0"
     }
-    flavorDimensions += "edition"
-    productFlavors {
-        create("user") {
-            dimension = "edition"
-            resValue("string", "app_name", "NOVA FPS BOOSTER")
-            buildConfigField("Boolean", "DEV_EDITION", "false")
-            buildConfigField("String", "SUPPORT_ACCESS_KEY", "\"\"")
-            buildConfigField("String", "SUPABASE_URL", "\"$novaSupabaseUrl\"")
-            buildConfigField("String", "SUPABASE_ANON_KEY", "\"$novaSupabaseAnonKey\"")
-        }
-        create("dev") {
-            dimension = "edition"
-            applicationIdSuffix = ".dev"
-            versionNameSuffix = "-dev"
-            resValue("string", "app_name", "NOVA FPS BOOSTER DEV")
-            buildConfigField("Boolean", "DEV_EDITION", "true")
-            buildConfigField("String", "SUPPORT_ACCESS_KEY", "\"\"")
-            buildConfigField("String", "SUPABASE_URL", "\"$novaSupabaseUrl\"")
-            buildConfigField("String", "SUPABASE_ANON_KEY", "\"$novaSupabaseAnonKey\"")
-        }
+    defaultConfig {
+        applicationId = "com.nova.fpsbooster"
+        minSdk = 31
+        targetSdk = 35
+        versionCode = 3
+        versionName = "1.2.0"
+        resValue("string", "app_name", "NOVA FPS BOOSTER")
+        buildConfigField("Boolean", "DEV_EDITION", "false")
+        buildConfigField("String", "SUPPORT_ACCESS_KEY", "\"\\\"\\\"")
+        buildConfigField("String", "SUPABASE_URL", "\"$novaSupabaseUrl\"")
+        buildConfigField("String", "SUPABASE_ANON_KEY", "\"$novaSupabaseAnonKey\"")
     }
     buildFeatures { buildConfig = true }
     compileOptions {
