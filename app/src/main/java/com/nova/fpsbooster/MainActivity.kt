@@ -290,7 +290,7 @@ class MainActivity : Activity() {
                 clipboard.setPrimaryClip(ClipData.newPlainText("Private DNS hostname", hosts[which]))
                 AlertDialog.Builder(this)
                     .setTitle("DNS SIAP DITERAPKAN")
-                    .setMessage("Hostname ${hosts[which]} sudah disalin. Android akan membuka pengaturan Private DNS. Pilih Private DNS provider hostname, lalu tempel hostname tersebut dan simpan.")
+                    .setMessage("Hostname ${hosts[which]} sudah disalin. Android akan membuka pengaturan jaringan. Cari menu Private DNS, pilih Private DNS provider hostname, tempel hostname tersebut, lalu simpan.")
                     .setPositiveButton("BUKA PENGATURAN") { _, _ -> openPrivateDnsSettings() }
                     .setNegativeButton("NANTI", null)
                     .show()
@@ -313,7 +313,7 @@ class MainActivity : Activity() {
             runOnUiThread {
                 AlertDialog.Builder(this)
                     .setTitle("NOVA DNS TUNER")
-                    .setMessage(result + "\n\nPenerapan DNS privat memerlukan konfirmasi di pengaturan Android.")
+                    .setMessage(result + "\n\nPenerapan DNS privat memerlukan konfirmasi di pengaturan jaringan Android. Jika menu Private DNS tidak langsung terlihat, cari di Pengaturan > Koneksi/Jaringan > Private DNS.")
                     .setPositiveButton("BUKA PENGATURAN") { _, _ -> openPrivateDnsSettings() }
                     .setNegativeButton("TUTUP", null)
                     .show()
