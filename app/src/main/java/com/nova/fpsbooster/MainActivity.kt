@@ -1278,12 +1278,13 @@ class MainActivity : Activity() {
     private fun renderGraphicsLab() {
         val prefs = getSharedPreferences("nova_support_access", MODE_PRIVATE)
         val selected = prefs.getString("graphics_profile", "STANDARD") ?: "STANDARD"
-        val profiles = listOf("STANDARD", "VIVID", "HD", "ULTRA")
+        val profiles = listOf("STANDARD", "VIVID", "HD", "ULTRA", "SUPER EKD")
         val details = mapOf(
             "STANDARD" to "Tampilan standar dengan kompatibilitas paling luas.",
             "VIVID" to "Preset rekomendasi warna lebih hidup. Hasil bergantung pada layar dan pengaturan game.",
             "HD" to "Rekomendasi kualitas resolusi dan tekstur tinggi jika opsi tersedia di dalam game.",
-            "ULTRA" to "Rekomendasi kualitas tertinggi jika didukung game dan perangkat. Dapat meningkatkan suhu dan konsumsi baterai."
+            "ULTRA" to "Rekomendasi kualitas tertinggi jika didukung game dan perangkat. Dapat meningkatkan suhu dan konsumsi baterai.",
+            "SUPER EKD" to "Preset visual NOVA tertinggi: memadukan karakter warna VIVID dan gaya visual ORGI, dengan sasaran tampilan HD/4K+. Efek nyata bergantung pada dukungan game, layar, dan GPU; bukan jaminan upscaling 4K atau DLSS."
         )
         val body = createSectionPage("GRAPHICS", "Graphics profile dan rekomendasi kualitas visual.")
         val content = LinearLayout(this).apply {
