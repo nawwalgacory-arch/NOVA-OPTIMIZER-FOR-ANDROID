@@ -11,11 +11,12 @@ This is the server-side foundation for license activation. Private secrets stay 
 ## Setup (account owner action required)
 1. Create a Supabase project at https://supabase.com.
 2. Run `migrations/202612260001_license_system.sql` in the Supabase SQL Editor.
-3. Deploy all four Edge Functions: `activate-license`, `admin-create-license`, `admin-list-licenses`, and `admin-revoke-license`.
-4. Set Edge Function secrets: `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, and `NOVA_ADMIN_SECRET`.
-5. NEVER put the service-role key or admin secret in Android, GitHub, or a public website.
-6. Keep normal JWT verification enabled for `activate-license`. Deploy the three admin functions with JWT verification disabled; they authenticate using the private `x-nova-admin-secret` header.
-7. The Android client still needs to be connected to the project's URL and publishable/anon key after the project exists.
+3. Run the additional migration `migrations/202612260002_license_revalidation.sql`.
+4. Deploy all five Edge Functions: `activate-license`, `check-license`, `admin-create-license`, `admin-list-licenses`, and `admin-revoke-license`.
+5. Set Edge Function secrets: `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, and `NOVA_ADMIN_SECRET`.
+6. NEVER put the service-role key or admin secret in Android, GitHub, or a public website.
+7. Keep normal JWT verification enabled for `activate-license`. Deploy the three admin functions with JWT verification disabled; they authenticate using the private `x-nova-admin-secret` header.
+8. The Android client still needs to be connected to the project's URL and publishable/anon key after the project exists.
 
 ## Endpoint contracts
 
@@ -25,6 +26,13 @@ POST `/functions/v1/activate-license`
 { "licenseKey": "NOVA-XXXXX-XXXXX-XXXXX-XXXXX", "installId": "random-app-install-id" }
 ```
 Success returns `ok: true`, `activated_at`, and `expires_at`. Failure reasons include `invalid_key`, `expired`, `revoked`, and `device_limit`.
+
+### Revalidate (public)
+POST `/functions/v1/check-license`
+```json
+{ "licenseKey": "NOVA-XXXXX-XXXXX-XXXXX-XXXXX", "installId": "same-random-app-install-id" }
+```
+The server checks device activation, revocation, and expiry using server time. Android should revalidate on launch/resume and before every restricted action; on expired/revoked response it must clear local access and return to activation.
 
 ### Create (admin only)
 POST `/functions/v1/admin-create-license`
