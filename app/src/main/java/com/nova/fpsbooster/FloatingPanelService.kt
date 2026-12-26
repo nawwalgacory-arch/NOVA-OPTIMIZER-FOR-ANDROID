@@ -322,7 +322,7 @@ class FloatingPanelService : Service() {
                                 .setPositiveButton("BERSIHKAN") { _, _ ->
                                     android.widget.Toast.makeText(this@FloatingPanelService, "NOVA sedang membersihkan cache melalui Android…", android.widget.Toast.LENGTH_SHORT).show()
                                     Thread {
-                                        val output = runShizukuCommand("echo NOVA_BEFORE; df -k /data; pm trim-caches 512M; echo NOVA_TRIM_EXIT:$?; echo NOVA_AFTER; df -k /data")
+                                        val output = runShizukuCommand("echo NOVA_BEFORE; df -k /data; pm trim-caches 512M; echo NOVA_TRIM_EXIT:\$?; echo NOVA_AFTER; df -k /data")
                                         val exitCode = output?.let { Regex("NOVA_TRIM_EXIT:(\\d+)").find(it)?.groupValues?.getOrNull(1)?.toIntOrNull() }
                                         fun availableKb(marker: String): Long? {
                                             val section = output?.substringAfter(marker, "") ?: return null
