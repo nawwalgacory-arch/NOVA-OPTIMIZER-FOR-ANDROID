@@ -21,7 +21,10 @@ jobs:
           accept-android-sdk-licenses: true
           packages: 'platform-tools platforms;android-35 build-tools;35.0.0'
       - name: Build USER and DEV APKs
-        run: gradle --no-daemon assembleUserDebug assembleDevDebug
+        env:
+          NOVA_SUPABASE_URL: ${{ secrets.NOVA_SUPABASE_URL }}
+          NOVA_SUPABASE_ANON_KEY: ${{ secrets.NOVA_SUPABASE_ANON_KEY }}
+        run: gradle --no-daemon assembleUserDebug assembleDevDebug -PNOVA_SUPABASE_URL="$NOVA_SUPABASE_URL" -PNOVA_SUPABASE_ANON_KEY="$NOVA_SUPABASE_ANON_KEY"
       - name: Upload APK artifacts
         uses: actions/upload-artifact@v4
         with:
