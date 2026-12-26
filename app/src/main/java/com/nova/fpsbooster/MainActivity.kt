@@ -10,6 +10,7 @@ import android.app.ActivityManager
 import android.os.BatteryManager
 import android.os.Build
 import android.os.PowerManager
+import android.os.StatFs
 import android.content.IntentFilter
 import android.content.ClipboardManager
 import android.content.ClipData
@@ -797,7 +798,18 @@ class MainActivity : Activity() {
         body.addView(label("Status termal  •  $thermalText", 15f, if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q &&
             powerManager.currentThermalStatus >= PowerManager.THERMAL_STATUS_SEVERE) 0xFFFFB74D.toInt() else cyan, true))
         body.addView(label("Hemat daya  •  ${if (powerManager.isPowerSaveMode) "Aktif" else "Tidak aktif"}", 15f, Color.WHITE, true))
-        body.addView(label("FPS  •  Belum diukur; Android tidak menyediakan data FPS semua game untuk aplikasi biasa.", 13f, Color.LTGRAY))
+        val displayHz = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            display?.refreshRate ?: 0f
+        } else {
+            @Suppress("DEPRECATION")
+            windowManager.defaultDisplay.refreshRate
+        }
+        body.addView(label("Refresh rate layar  •  ${if (displayHz > 0f) String.format(Locale.ROOT, "%.0f Hz", displayHz) else "Tidak tersedia"}", 15f, cyan, true))
+        val storage = StatFs(filesDir.absolutePath)
+        val totalStorageMb = storage.totalBytes / (1024L * 1024L)
+        val freeStorageMb = storage.availableBytes / (1024L * 1024L)
+        body.addView(label("Penyimpanan tersedia  •  $freeStorageMb MB dari $totalStorageMb MB", 15f, cyan, true))
+        body.addView(label("FPS game  •  Belum tersedia dari sumber pengukuran yang didukung. Refresh rate layar bukan FPS game.", 13f, Color.LTGRAY))
         body.addView(button("REFRESH") { showMonitorPage() })
     }
 
