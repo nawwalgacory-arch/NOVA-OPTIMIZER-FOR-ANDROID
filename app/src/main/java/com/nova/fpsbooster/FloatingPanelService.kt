@@ -15,6 +15,9 @@ import android.widget.LinearLayout
 import android.widget.SeekBar
 import android.widget.TextView
 import java.io.RandomAccessFile
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
+import rikka.shizuku.Shizuku
 
 class FloatingPanelService : Service() {
     private lateinit var wm: WindowManager
@@ -27,6 +30,7 @@ class FloatingPanelService : Service() {
     private var boostStatusValue: TextView? = null
     private var targetPackage: String? = null
     private var previousCpu: LongArray? = null
+    private val fpsReadInProgress = AtomicBoolean(false)
     private val handler = Handler(Looper.getMainLooper())
     private val refresh = object : Runnable {
         override fun run() {
@@ -37,7 +41,7 @@ class FloatingPanelService : Service() {
             ramValue?.text = (memory.availMem / 1048576L).toString() + " MB"
             batteryValue?.text = if (level >= 0) level.toString() + "%" else "N/A"
             cpuValue?.text = readCpuUsage()?.let { it.toString() + "%" } ?: "N/A"
-            fpsValue?.text = "N/A"
+            requestFpsSample()
             gpuValue?.text = "N/A"
             handler.postDelayed(this, 2000L)
         }
@@ -327,6 +331,77 @@ class FloatingPanelService : Service() {
         }
         root = container
         try { wm.addView(container, params) } catch (_: Exception) { root = null; stopSelf() }
+    }
+
+    private fun requestFpsSample() {
+        val pkg = targetPackage
+        if (pkg.isNullOrBlank() || !fpsReadInProgress.compareAndSet(false, true)) {
+            if (pkg.isNullOrBlank()) fpsValue?.text = "N/A"
+            return
+        }
+        Thread {
+            val fps = try {
+                if (Shizuku.pingBinder() &&
+                    Shizuku.checkSelfPermission() == android.content.pm.PackageManager.PERMISSION_GRANTED
+                ) readGameFps(pkg) else null
+            } catch (_: Exception) {
+                null
+            } finally {
+                fpsReadInProgress.set(false)
+            }
+            handler.post {
+                if (targetPackage == pkg) fpsValue?.text = fps?.let { "$it" } ?: "N/A"
+            }
+        }.start()
+    }
+
+    // Reads real frame-present timestamps from SurfaceFlinger using the Shizuku shell grant.
+    // Device/game layer names vary, so unsupported layers intentionally return N/A.
+    private fun readGameFps(packageName: String): Int? {
+        val layerOutput = runShizukuCommand("dumpsys SurfaceFlinger --list") ?: return null
+        val layers = layerOutput.lineSequence()
+            .map { it.trim() }
+            .filter { it.isNotEmpty() && it.contains(packageName, ignoreCase = true) }
+            .take(8)
+            .toList()
+        if (layers.isEmpty()) return null
+
+        for (layer in layers) {
+            val quotedLayer = layer.replace("'", "'\\''")
+            val output = runShizukuCommand("dumpsys SurfaceFlinger --latency '$quotedLayer'") ?: continue
+            val timestamps = output.lineSequence().mapNotNull { line ->
+                val values = line.trim().split(Regex("\\s+")).mapNotNull { it.toLongOrNull() }
+                // SurfaceFlinger latency rows: desired-present, actual-present, frame-ready (nanoseconds).
+                values.getOrNull(1)?.takeIf { it > 0L }
+            }.distinct().takeLast(90).toList()
+            if (timestamps.size < 2) continue
+            val elapsedNs = timestamps.last() - timestamps.first()
+            if (elapsedNs <= 0L) continue
+            val fps = (((timestamps.size - 1) * 1_000_000_000.0) / elapsedNs).toInt()
+            if (fps in 1..240) return fps
+        }
+        return null
+    }
+
+    private fun runShizukuCommand(command: String): String? {
+        val process = try {
+            Shizuku.newProcess(arrayOf("sh", "-c", command), null, null)
+        } catch (_: Exception) {
+            return null
+        }
+        return try {
+            if (!process.waitFor(2, TimeUnit.SECONDS)) {
+                process.destroy()
+                null
+            } else if (process.exitValue() == 0) {
+                process.inputStream.bufferedReader().use { it.readText() }
+            } else {
+                null
+            }
+        } catch (_: Exception) {
+            process.destroy()
+            null
+        }
     }
 
     private fun readCpuUsage(): Int? = try {
