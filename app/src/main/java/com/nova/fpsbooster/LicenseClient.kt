@@ -158,4 +158,37 @@ class LicenseClient(private val context: Context) {
             android.os.Handler(context.mainLooper).post { callback(result) }
         }.start()
     }
+    fun verifyDeveloper(accessKey: String, callback: (Boolean, String) -> Unit) {
+        Thread {
+            val result = try {
+                val baseUrl = BuildConfig.SUPABASE_URL.trim().trimEnd('/')
+                val anonKey = BuildConfig.SUPABASE_ANON_KEY.trim()
+                require(baseUrl.startsWith("https://") && anonKey.isNotBlank()) {
+                    "server_not_configured"
+                }
+                val connection = (URL("$baseUrl/functions/v1/verify-developer").openConnection() as HttpURLConnection).apply {
+                    requestMethod = "POST"
+                    connectTimeout = 12000
+                    readTimeout = 12000
+                    doOutput = true
+                    setRequestProperty("Content-Type", "application/json")
+                    setRequestProperty("apikey", anonKey)
+                    setRequestProperty("Authorization", "Bearer $anonKey")
+                }
+                val body = JSONObject().put("accessKey", accessKey.trim()).toString()
+                connection.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
+                val code = connection.responseCode
+                val stream = if (code in 200..299) connection.inputStream else connection.errorStream
+                val response = stream?.bufferedReader()?.use { it.readText() }.orEmpty()
+                connection.disconnect()
+                val json = JSONObject(response)
+                Pair(code in 200..299 && json.optBoolean("ok", false),
+                    if (code in 200..299 && json.optBoolean("ok", false)) "ok" else json.optString("reason", "invalid_key"))
+            } catch (e: Exception) {
+                Pair(false, if (e.message == "server_not_configured") "server_not_configured" else "network_error")
+            }
+            android.os.Handler(context.mainLooper).post { callback(result.first, result.second) }
+        }.start()
+    }
+
 }
