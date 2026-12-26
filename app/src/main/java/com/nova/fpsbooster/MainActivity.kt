@@ -8,6 +8,8 @@ import android.graphics.Color
 import android.graphics.Typeface
 import android.os.Bundle
 import android.text.InputType
+import android.text.Editable
+import android.text.TextWatcher
 import android.view.View
 import android.widget.Button
 import android.widget.EditText
@@ -26,6 +28,7 @@ class MainActivity : Activity() {
     private val panel = Color.rgb(12, 22, 32)
     private val cyan = Color.rgb(0, 213, 245)
     private var selectedPackage: String? = null
+    private var gameSearchQuery = ""
     private var developerUnlocked = false
     private lateinit var status: TextView
     private lateinit var gameList: LinearLayout
@@ -100,6 +103,22 @@ class MainActivity : Activity() {
         }
         content.addView(stats)
         content.addView(label("SELECT A GAME / APP", 17f, Color.WHITE, true))
+        val searchInput = EditText(this).apply {
+            hint = "Search game or app"
+            setSingleLine(true)
+            setTextColor(Color.WHITE)
+            setHintTextColor(Color.GRAY)
+            setText(gameSearchQuery)
+            addTextChangedListener(object : TextWatcher {
+                override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
+                override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
+                    gameSearchQuery = s?.toString().orEmpty()
+                    loadGames()
+                }
+                override fun afterTextChanged(s: Editable?) = Unit
+            })
+        }
+        content.addView(searchInput)
         gameList = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         content.addView(ScrollView(this).apply { addView(gameList) }, LinearLayout.LayoutParams(-1, 0, 1f))
         status = label("Choose a game before optimization.", 12f, cyan)
@@ -116,9 +135,15 @@ class MainActivity : Activity() {
             .filter { it.packageName != packageName && packageManager.getLaunchIntentForPackage(it.packageName) != null }
             .sortedBy { packageManager.getApplicationLabel(it).toString().lowercase() }
         val detectedGames = launchable.filter { it.category == ApplicationInfo.CATEGORY_GAME }
-        val displayedApps = (if (detectedGames.isNotEmpty()) detectedGames else launchable).take(80)
+        val gameCandidates = if (detectedGames.isNotEmpty()) detectedGames else launchable
+        val filteredApps = gameCandidates.filter { app ->
+            val appName = packageManager.getApplicationLabel(app).toString()
+            appName.contains(gameSearchQuery, ignoreCase = true) ||
+                app.packageName.contains(gameSearchQuery, ignoreCase = true)
+        }
+        val displayedApps = filteredApps.take(80)
         gameList.addView(label(
-            if (detectedGames.isNotEmpty()) "DETECTED GAMES • ${detectedGames.size}" else "AVAILABLE APPS • GAME CATEGORY NOT REPORTED",
+            if (detectedGames.isNotEmpty()) "DETECTED GAMES • ${filteredApps.size}" else "AVAILABLE APPS • ${filteredApps.size}",
             11f, cyan, true
         ))
         if (displayedApps.isEmpty()) gameList.addView(label("No launchable apps found.", 14f))
