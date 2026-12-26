@@ -217,6 +217,35 @@ class FloatingPanelService : Service() {
             batteryRow.addView(batteryValue)
             addView(batteryRow)
 
+            val cleanerRow = LinearLayout(this@FloatingPanelService).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(dp(5), dp(5), dp(5), dp(5))
+                addView(TextView(this@FloatingPanelService).apply {
+                    text = "NOVA CLEANER"
+                    textSize = 11f
+                    typeface = Typeface.DEFAULT_BOLD
+                    setTextColor(Color.rgb(0, 190, 255))
+                }, LinearLayout.LayoutParams(0, -2, 1f))
+                addView(Button(this@FloatingPanelService).apply {
+                    text = "OPEN"
+                    isAllCaps = false
+                    textSize = 10f
+                    setTextColor(Color.WHITE)
+                    setOnClickListener {
+                        try {
+                            val openCleaner = Intent(this@FloatingPanelService, MainActivity::class.java)
+                                .putExtra(MainActivity.EXTRA_OPEN_CLEANER, true)
+                                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+                            startActivity(openCleaner)
+                        } catch (_: Exception) {
+                            android.widget.Toast.makeText(this@FloatingPanelService, "Cleaner tidak dapat dibuka.", android.widget.Toast.LENGTH_SHORT).show()
+                        }
+                    }
+                })
+            }
+            addView(cleanerRow)
+
             val boostStatusRow = LinearLayout(this@FloatingPanelService).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
@@ -235,42 +264,6 @@ class FloatingPanelService : Service() {
                 addView(boostStatusValue)
             }
             addView(boostStatusRow)
-
-            val opacityRow = LinearLayout(this@FloatingPanelService).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.CENTER_VERTICAL
-                setPadding(dp(3), dp(4), dp(3), dp(5))
-            }
-            opacityRow.addView(TextView(this@FloatingPanelService).apply {
-                text = "Opacity"
-                textSize = 11f
-                setTextColor(Color.LTGRAY)
-            })
-            val opacityLabel = TextView(this@FloatingPanelService).apply {
-                text = "80%"
-                textSize = 11f
-                setTextColor(Color.WHITE)
-                gravity = Gravity.CENTER
-            }
-            val opacitySeek = SeekBar(this@FloatingPanelService).apply {
-                max = 100
-                progress = 80
-                progressTintList = android.content.res.ColorStateList.valueOf(Color.rgb(0, 175, 255))
-                thumbTintList = android.content.res.ColorStateList.valueOf(Color.WHITE)
-                setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
-                    override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
-                        opacityLabel.text = "$progress%"
-                        applyOpacity(progress)
-                    }
-                    override fun onStartTrackingTouch(seekBar: SeekBar?) {}
-                    override fun onStopTrackingTouch(seekBar: SeekBar?) {}
-                })
-            }
-            opacityRow.addView(opacitySeek, LinearLayout.LayoutParams(0, dp(34), 1f).apply {
-                leftMargin = dp(7); rightMargin = dp(5)
-            })
-            opacityRow.addView(opacityLabel, LinearLayout.LayoutParams(dp(38), -2))
-            addView(opacityRow)
 
             // DRAG FIRE is a saved user profile/level control; it does not inject input into games.
             val dragPrefs = getSharedPreferences("nova_floating_panel", MODE_PRIVATE)
@@ -360,8 +353,46 @@ class FloatingPanelService : Service() {
                 leftMargin = dp(2); rightMargin = dp(2); bottomMargin = dp(3)
             })
 
-            addView(Button(this@FloatingPanelService).apply {
-                text = "BOOST"
+            val opacityRow = LinearLayout(this@FloatingPanelService).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(dp(3), dp(4), dp(3), dp(5))
+            }
+            opacityRow.addView(TextView(this@FloatingPanelService).apply {
+                text = "Opacity"
+                textSize = 11f
+                setTextColor(Color.LTGRAY)
+            })
+            val opacityLabel = TextView(this@FloatingPanelService).apply {
+                text = "80%"
+                textSize = 11f
+                setTextColor(Color.WHITE)
+                gravity = Gravity.CENTER
+            }
+            val opacitySeek = SeekBar(this@FloatingPanelService).apply {
+                max = 100
+                progress = 80
+                progressTintList = android.content.res.ColorStateList.valueOf(Color.rgb(0, 175, 255))
+                thumbTintList = android.content.res.ColorStateList.valueOf(Color.WHITE)
+                setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                    override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
+                        opacityLabel.text = "$progress%"
+                        applyOpacity(progress)
+                    }
+                    override fun onStartTrackingTouch(seekBar: SeekBar?) {}
+                    override fun onStopTrackingTouch(seekBar: SeekBar?) {}
+                })
+            }
+            opacityRow.addView(opacitySeek, LinearLayout.LayoutParams(0, dp(34), 1f).apply {
+                leftMargin = dp(7); rightMargin = dp(5)
+            })
+            opacityRow.addView(opacityLabel, LinearLayout.LayoutParams(dp(38), -2))
+            addView(opacityRow)
+
+            val boostPrefs = getSharedPreferences("nova_floating_panel", MODE_PRIVATE)
+            var boostEnabled = boostPrefs.getBoolean("boost_enabled", false)
+            val boostButton = Button(this@FloatingPanelService).apply {
+                text = if (boostEnabled) "BOOST: ON" else "BOOST: OFF"
                 isAllCaps = false
                 textSize = 15f
                 typeface = Typeface.DEFAULT_BOLD
@@ -370,8 +401,21 @@ class FloatingPanelService : Service() {
                     intArrayOf(Color.rgb(0, 105, 235), Color.rgb(0, 185, 235))).apply {
                     cornerRadius = dp(10).toFloat()
                 }
-                setOnClickListener { launchSelectedGame() }
-            }, LinearLayout.LayoutParams(-1, dp(42)).apply { topMargin = dp(5) })
+                setOnClickListener {
+                    if (boostEnabled) {
+                        boostEnabled = false
+                        boostPrefs.edit().putBoolean("boost_enabled", false).apply()
+                        text = "BOOST: OFF"
+                        updateBoostStatus("BOOST OFF")
+                    } else {
+                        boostEnabled = true
+                        boostPrefs.edit().putBoolean("boost_enabled", true).apply()
+                        text = "BOOST: ON"
+                        launchSelectedGame()
+                    }
+                }
+            }
+            addView(boostButton, LinearLayout.LayoutParams(-1, dp(42)).apply { topMargin = dp(5) })
         }
 
         card.visibility = View.GONE
