@@ -3,6 +3,7 @@ package com.nova.fpsbooster
 import android.app.Activity
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.content.pm.ApplicationInfo
 import android.graphics.Color
 import android.graphics.Typeface
 import android.os.Bundle
@@ -114,11 +115,19 @@ class MainActivity : Activity() {
         val launchable = packageManager.getInstalledApplications(PackageManager.GET_META_DATA)
             .filter { it.packageName != packageName && packageManager.getLaunchIntentForPackage(it.packageName) != null }
             .sortedBy { packageManager.getApplicationLabel(it).toString().lowercase() }
-            .take(80)
-        if (launchable.isEmpty()) gameList.addView(label("No launchable apps found.", 14f))
-        launchable.forEach { app ->
+        val detectedGames = launchable.filter { it.category == ApplicationInfo.CATEGORY_GAME }
+        val displayedApps = (if (detectedGames.isNotEmpty()) detectedGames else launchable).take(80)
+        gameList.addView(label(
+            if (detectedGames.isNotEmpty()) "DETECTED GAMES • ${detectedGames.size}" else "AVAILABLE APPS • GAME CATEGORY NOT REPORTED",
+            11f, cyan, true
+        ))
+        if (displayedApps.isEmpty()) gameList.addView(label("No launchable apps found.", 14f))
+        displayedApps.forEach { app ->
             val name = packageManager.getApplicationLabel(app).toString()
-            gameList.addView(button(if (selectedPackage == app.packageName) "✓  $name" else name) {
+            val isGame = app.category == ApplicationInfo.CATEGORY_GAME
+            val title = (if (selectedPackage == app.packageName) "✓  " else "") +
+                name + if (isGame) "  • GAME" else "  • APP"
+            gameList.addView(button(title) {
                 selectedPackage = app.packageName
                 status.text = "Selected: $name"
                 loadGames()
@@ -141,6 +150,8 @@ class MainActivity : Activity() {
     }
 
     private fun showDeveloper() {
+        // Always require a fresh key check when entering the special-access gate.
+        developerUnlocked = false
         if (!BuildConfig.DEV_EDITION) {
             showDashboard()
             return
