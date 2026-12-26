@@ -14,6 +14,7 @@ import android.content.pm.PackageManager
 import android.content.pm.ApplicationInfo
 import android.graphics.Color
 import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -205,7 +206,15 @@ class MainActivity : Activity() {
         Button(this).apply {
             this.text = text
             setTextColor(Color.WHITE)
-            setBackgroundColor(Color.rgb(0, 105, 130))
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE
+                cornerRadius = 14f
+                setColor(Color.rgb(0, 145, 175))
+                setStroke(1, Color.rgb(0, 213, 245))
+            }
+            isAllCaps = false
+            textSize = 13f
+            setPadding(12, 10, 12, 10)
             setOnClickListener { action() }
         }
 
@@ -223,10 +232,10 @@ class MainActivity : Activity() {
         }
         nav.addView(label("N", 34f, cyan, true))
         nav.addView(label("NOVA\nFPS BOOSTER", 16f, Color.WHITE, true))
-        nav.addView(label("OVERVIEW", 13f, cyan, true))
-        nav.addView(label("GAME LIBRARY", 13f))
-        nav.addView(label("OPTIMIZER", 13f))
-        nav.addView(label("MONITOR", 13f))
+        nav.addView(button("OVERVIEW") { showDashboard() })
+        nav.addView(button("GAME LIBRARY") { showGameLibrary() })
+        nav.addView(button("OPTIMIZER") { showOptimizerPage() })
+        nav.addView(button("MONITOR") { showMonitorPage() })
         if (BuildConfig.DEV_EDITION) {
             nav.addView(label("DEVELOPER", 13f, cyan, true))
             nav.addView(button("KEY CENTER") { showDeveloper() })
@@ -303,33 +312,101 @@ class MainActivity : Activity() {
             "Tes respons DNS sistem. Pilihan Private DNS: Cloudflare (one.one.one.one), Google (dns.google), Quad9 (dns.quad9.net). Penerapan dilakukan melalui pengaturan Android.",
             11f, Color.LTGRAY
         ))
-        content.addView(button("ONE-CLICK DNS TUNER • CHOOSE DNS") { verifyUserAccess { showDnsChoices() } })
+        content.addView(button("BOOST") { verifyUserAccess { showDnsChoices() } })
         content.addView(button("TEST CURRENT DNS RESPONSE") { verifyUserAccess { testCurrentDns() } })
-        content.addView(label("SELECT A GAME / APP", 17f, Color.WHITE, true))
-        val searchInput = EditText(this).apply {
-            hint = "Search game or app"
+        content.addView(label("GAME LIBRARY", 17f, Color.WHITE, true))
+        content.addView(button("OPEN GAME LIBRARY") { showGameLibrary() })
+        content.addView(button("OPEN OPTIMIZER") { showOptimizerPage() })
+        root.addView(content, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f))
+        setContentView(root)
+        loadGames()
+    }
+
+
+    private fun createSectionPage(title: String, subtitle: String): LinearLayout {
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            setBackgroundColor(bg)
+            setPadding(12, 12, 12, 12)
+        }
+        val nav = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(8, 8, 8, 8)
+            setBackgroundColor(panel)
+        }
+        nav.addView(label("N", 34f, cyan, true))
+        nav.addView(label("NOVA\\nFPS BOOSTER", 15f, Color.WHITE, true))
+        nav.addView(button("OVERVIEW") { showDashboard() })
+        nav.addView(button("GAME LIBRARY") { showGameLibrary() })
+        nav.addView(button("OPTIMIZER") { showOptimizerPage() })
+        nav.addView(button("MONITOR") { showMonitorPage() })
+        if (BuildConfig.DEV_EDITION) nav.addView(button("KEY CENTER") { showDeveloper() })
+        root.addView(nav, LinearLayout.LayoutParams(190, -1))
+        val body = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(18, 12, 12, 12)
+            addView(label(title, 22f, cyan, true))
+            addView(label(subtitle, 12f, Color.LTGRAY))
+        }
+        root.addView(body, LinearLayout.LayoutParams(0, -1, 1f))
+        setContentView(root)
+        return body
+    }
+
+    private fun showGameLibrary() {
+        val body = createSectionPage("GAME LIBRARY", "Pilih game yang terpasang di perangkat.")
+        val search = EditText(this).apply {
+            hint = "Cari nama game atau aplikasi"
             setSingleLine(true)
             setTextColor(Color.WHITE)
             setHintTextColor(Color.GRAY)
             setText(gameSearchQuery)
-            addTextChangedListener(object : TextWatcher {
-                override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
-                override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
-                    gameSearchQuery = s?.toString().orEmpty()
-                    loadGames()
-                }
-                override fun afterTextChanged(s: Editable?) = Unit
-            })
         }
-        content.addView(searchInput)
+        body.addView(search)
         gameList = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        content.addView(ScrollView(this).apply { addView(gameList) }, LinearLayout.LayoutParams(-1, 0, 1f))
-        status = label("Choose a game before optimization.", 12f, cyan)
-        content.addView(status)
-        content.addView(button("ONE-CLICK SMART BOOSTER • LAUNCH GAME") { optimizeAndLaunch() })
-        root.addView(content, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f))
-        setContentView(root)
+        val scroller = ScrollView(this)
+        scroller.addView(gameList)
+        body.addView(scroller, LinearLayout.LayoutParams(-1, 0, 1f))
+        status = label("Pilih game dari daftar.", 12f, cyan)
+        body.addView(status)
+        body.addView(button("LANJUT KE OPTIMIZER") { showOptimizerPage() })
+        search.addTextChangedListener(object : TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
+                gameSearchQuery = s?.toString().orEmpty()
+                loadGames()
+            }
+            override fun afterTextChanged(s: Editable?) = Unit
+        })
         loadGames()
+    }
+
+    private fun showOptimizerPage() {
+        val body = createSectionPage("SMART OPTIMIZER", "Periksa kondisi sistem lalu buka game pilihan.")
+        val chosen = selectedPackage?.let { pkg ->
+            try { packageManager.getApplicationInfo(pkg, 0) } catch (_: Exception) { null }
+        }
+        val selectedName = chosen?.let { packageManager.getApplicationLabel(it).toString() } ?: "Belum ada game dipilih"
+        body.addView(label("GAME TERPILIH", 14f, cyan, true))
+        body.addView(label(selectedName, 18f, Color.WHITE, true))
+        body.addView(button("PILIH / GANTI GAME") { showGameLibrary() })
+        body.addView(button("BOOST & LAUNCH GAME") { optimizeAndLaunch() })
+        body.addView(label("NOVA memeriksa RAM, suhu baterai, status termal, dan mode hemat daya. Android tetap mengatur CPU/GPU.", 12f, Color.LTGRAY))
+    }
+
+    private fun showMonitorPage() {
+        val body = createSectionPage("SYSTEM MONITOR", "Ringkasan informasi yang dapat dibaca Android.")
+        val memory = ActivityManager.MemoryInfo()
+        (getSystemService(ACTIVITY_SERVICE) as ActivityManager).getMemoryInfo(memory)
+        val battery = registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+        val temp = battery?.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, -1) ?: -1
+        val tempText = if (temp >= 0) String.format(Locale.ROOT, "%.1f °C", temp / 10f) else "Tidak tersedia"
+        body.addView(label("CPU  •  Data real-time tidak tersedia secara universal", 15f, Color.WHITE, true))
+        body.addView(label("GPU  •  Data real-time tidak tersedia secara universal", 15f, Color.WHITE, true))
+        body.addView(label("RAM tersedia  •  ${memory.availMem / (1024L * 1024L)} MB", 15f, cyan, true))
+        body.addView(label("Suhu baterai  •  $tempText", 15f, cyan, true))
+        body.addView(label("FPS  •  Tidak diukur oleh aplikasi ini", 15f, Color.WHITE, true))
+        body.addView(button("REFRESH") { showMonitorPage() })
     }
 
     private fun loadGames() {
