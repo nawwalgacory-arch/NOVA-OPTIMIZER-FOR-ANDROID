@@ -693,6 +693,19 @@ class MainActivity : Activity() {
         body.addView(button(if (enabled) "⚡  AUTO BOOST: ON" else "⚡  AUTO BOOST: OFF") { prefs.edit().putBoolean("auto_boost", !enabled).apply(); showOptimizerPage() })
     }
 
+    private fun startFloatingPanel() {
+        if (!Settings.canDrawOverlays(this)) {
+            Toast.makeText(this, "Izinkan NOVA tampil di atas aplikasi lain terlebih dahulu.", Toast.LENGTH_LONG).show()
+            return
+        }
+        try {
+            val serviceIntent = Intent(this, FloatingPanelService::class.java)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) startForegroundService(serviceIntent) else startService(serviceIntent)
+        } catch (error: Exception) {
+            Toast.makeText(this, "Floating Panel tidak dapat dijalankan: ${error.message ?: "kesalahan sistem"}", Toast.LENGTH_LONG).show()
+        }
+    }
+
     private fun showSettingsPage() {
         val body = createSectionPage("Settings", "Customize your app preference")
         val prefs = getSharedPreferences("nova_ui_preferences", MODE_PRIVATE)
@@ -738,10 +751,16 @@ class MainActivity : Activity() {
             try { startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, packageName)) } catch (_: Exception) { Toast.makeText(this, "Open Android app notification settings manually.", Toast.LENGTH_LONG).show() }
         }
         toggleCard(right, "⚡", "Auto Boost", "Run NOVA system checks before launching the selected game from My Games", "auto_boost", false)
-        settingCard(right, "🎮", "Overlay Permission", if (Settings.canDrawOverlays(this)) "Android overlay permission granted; floating panel module is not implemented yet" else "Allow NOVA to display over other apps", if (Settings.canDrawOverlays(this)) "GRANTED" else "ALLOW") {
+        val overlayEnabled = prefs.getBoolean("floating_panel_enabled", false)
+        settingCard(right, "🎮", "Floating Game Panel", if (!Settings.canDrawOverlays(this)) "Allow NOVA to show a movable panel over games" else "Movable N handle with live RAM and battery status", if (!Settings.canDrawOverlays(this)) "ALLOW" else if (overlayEnabled) "ON" else "OFF") {
             if (!Settings.canDrawOverlays(this)) {
                 try { startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, android.net.Uri.parse("package:$packageName"))) } catch (_: Exception) { Toast.makeText(this, "Overlay permission settings unavailable.", Toast.LENGTH_LONG).show() }
-            } else { AlertDialog.Builder(this).setTitle("Overlay permission granted").setMessage("Android allows NOVA to draw over other apps. The floating game panel itself is not included in this build yet.").setPositiveButton("OK", null).show() }
+            } else {
+                val next = !prefs.getBoolean("floating_panel_enabled", false)
+                prefs.edit().putBoolean("floating_panel_enabled", next).apply()
+                if (next) startFloatingPanel() else stopService(Intent(this, FloatingPanelService::class.java))
+                showSettingsPage()
+            }
         }
         settingCard(right, "▥", "Performance Overlay", "Open supported system metrics (not an in-game overlay)", "OPEN  ›") { showMonitorPage() }
         body.addView(columns, LinearLayout.LayoutParams(-1, -2))
@@ -987,6 +1006,7 @@ class MainActivity : Activity() {
             append(" Android tetap mengatur CPU/GPU; NOVA tidak memaksa FPS atau menghentikan aplikasi lain.")
         }
         Toast.makeText(this, summary, Toast.LENGTH_LONG).show()
+        if (getSharedPreferences("nova_ui_preferences", MODE_PRIVATE).getBoolean("floating_panel_enabled", false)) startFloatingPanel()
         val launch = packageManager.getLaunchIntentForPackage(pkg)
         if (launch != null) {
             launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
