@@ -751,6 +751,9 @@ class MainActivity : Activity() {
             setHintTextColor(Color.GRAY)
         }
         root.addView(limitInput)
+        root.addView(label("DAFTAR LISENSI TERBARU", 15f, cyan, true))
+        val listContainer = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        root.addView(listContainer)
         root.addView(button("GENERATE $selectedLicenseTier LICENSE") {
             deviceLimit = limitInput.text.toString().toIntOrNull()?.coerceIn(1, 100) ?: 1
             val days = when (selectedDuration) {
@@ -774,15 +777,12 @@ class MainActivity : Activity() {
                             Toast.makeText(this, "Key disalin.", Toast.LENGTH_SHORT).show()
                         }
                         .setNegativeButton("TUTUP", null).show()
-                    refreshKeyList(root)
+                    refreshKeyList(listContainer)
                 } else {
                     Toast.makeText(this, "Gagal membuat lisensi: ${result.reason}", Toast.LENGTH_LONG).show()
                 }
             }
         })
-        root.addView(label("DAFTAR LISENSI TERBARU", 15f, cyan, true))
-        val listContainer = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        root.addView(listContainer)
         val revokeInput = EditText(this).apply {
             hint = "Masukkan key lengkap untuk dicabut"
             setSingleLine(true)
