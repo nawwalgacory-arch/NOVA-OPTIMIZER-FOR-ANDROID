@@ -79,6 +79,7 @@ class FloatingPanelService : Service() {
         boostStatusValue?.text = when (value) {
             "SUDAH BOOST" -> "BOOST  ✓"
             "BELUM BOOST" -> "BOOST"
+            "BOOST GAGAL" -> "BOOST  ✕"
             else -> value
         }
         boostStatusValue?.setTextColor(
