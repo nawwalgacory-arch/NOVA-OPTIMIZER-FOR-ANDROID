@@ -340,10 +340,38 @@ class FloatingPanelService : Service() {
     } catch (_: Exception) { null }
 
     private fun launchSelectedGame() {
+        updateBoostStatus("BOOSTING…")
         val pkg = targetPackage
-        val launch = if (pkg.isNullOrBlank()) packageManager.getLaunchIntentForPackage(packageName)
-            else packageManager.getLaunchIntentForPackage(pkg)
-        if (launch != null) { launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK); startActivity(launch) }
+        if (pkg.isNullOrBlank()) {
+            updateBoostStatus("BOOST GAGAL")
+            return
+        }
+        try {
+            // Run supported Android checks before opening the selected game.
+            val memory = ActivityManager.MemoryInfo()
+            (getSystemService(ACTIVITY_SERVICE) as ActivityManager).getMemoryInfo(memory)
+            val power = getSystemService(POWER_SERVICE) as PowerManager
+            val thermalSevere = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q &&
+                power.currentThermalStatus >= PowerManager.THERMAL_STATUS_SEVERE
+            val launch = packageManager.getLaunchIntentForPackage(pkg)
+            if (launch == null) {
+                updateBoostStatus("BOOST GAGAL")
+                return
+            }
+            launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            startActivity(launch)
+            // This confirms the supported checks and launch request completed; it does not claim clock or FPS changes.
+            updateBoostStatus("SUDAH BOOST")
+            if (memory.lowMemory || thermalSevere) {
+                android.widget.Toast.makeText(
+                    this,
+                    if (thermalSevere) "Peringatan: suhu perangkat tinggi." else "Peringatan: RAM sistem rendah.",
+                    android.widget.Toast.LENGTH_LONG
+                ).show()
+            }
+        } catch (_: Exception) {
+            updateBoostStatus("BOOST GAGAL")
+        }
     }
 
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
