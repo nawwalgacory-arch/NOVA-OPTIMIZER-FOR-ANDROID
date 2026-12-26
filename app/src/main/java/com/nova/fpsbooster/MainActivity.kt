@@ -15,6 +15,8 @@ import android.content.pm.ApplicationInfo
 import android.graphics.Color
 import android.graphics.Typeface
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.provider.Settings
 import java.net.InetAddress
 import android.text.InputType
@@ -45,6 +47,15 @@ class MainActivity : Activity() {
     private val random = SecureRandom()
     private var selectedDuration = "7 DAYS"
     private var deviceLimit = 1
+    private lateinit var licenseClient: LicenseClient
+    private var licenseValidationInProgress = false
+    private val sessionHandler = Handler(Looper.getMainLooper())
+    private val sessionCheck = object : Runnable {
+        override fun run() {
+            validateSavedLicense()
+            sessionHandler.postDelayed(this, 60_000L)
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -52,7 +63,105 @@ class MainActivity : Activity() {
         window.navigationBarColor = bg
         window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_FULLSCREEN or
             View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
-        showDashboard()
+        licenseClient = LicenseClient(this)
+        if (BuildConfig.DEV_EDITION) showDashboard() else showLicenseActivation("USER")
+    }
+
+    override fun onResume() {
+        super.onResume()
+        validateSavedLicense()
+        sessionHandler.removeCallbacks(sessionCheck)
+        sessionHandler.postDelayed(sessionCheck, 60_000L)
+    }
+
+    override fun onPause() {
+        sessionHandler.removeCallbacks(sessionCheck)
+        super.onPause()
+    }
+
+    private fun validateSavedLicense() {
+        if (!::licenseClient.isInitialized || licenseValidationInProgress) return
+        val tier = licenseClient.activeTier()
+        if (tier != "USER" && tier != "SUPPORT") return
+        licenseValidationInProgress = true
+        licenseClient.revalidate { result ->
+            licenseValidationInProgress = false
+            if (result.ok && result.tier == tier) return@revalidate
+            if (result.reason in setOf("expired", "revoked", "not_activated_on_device", "invalid_key")) {
+                licenseClient.clear()
+                Toast.makeText(this, "Masa akses $tier telah berakhir atau dicabut. Akses dikunci otomatis.", Toast.LENGTH_LONG).show()
+            }
+            if (tier == "USER") {
+                showLicenseActivation("USER", "Lisensi USER belum dapat diverifikasi. Sambungkan internet dan periksa kembali.")
+            } else {
+                showDashboard()
+            }
+        }
+    }
+
+    private fun verifySupportAccess(onValid: () -> Unit) {
+        if (!BuildConfig.DEV_EDITION || licenseClient.activeTier() != "SUPPORT") {
+            showDashboard()
+            return
+        }
+        licenseClient.revalidate { result ->
+            if (result.ok && result.tier == "SUPPORT") {
+                onValid()
+            } else {
+                if (result.reason in setOf("expired", "revoked", "not_activated_on_device", "invalid_key")) licenseClient.clear()
+                Toast.makeText(this, "Akses Support tidak dapat diverifikasi. Fitur dikunci.", Toast.LENGTH_LONG).show()
+                showDashboard()
+            }
+        }
+    }
+
+    private fun showLicenseActivation(expectedTier: String, notice: String = "") {
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(28, 24, 28, 24)
+            setBackgroundColor(bg)
+        }
+        root.addView(label("NOVA • $expectedTier LICENSE", 24f, cyan, true))
+        root.addView(label(
+            if (expectedTier == "SUPPORT") "Masukkan license key Support untuk membuka Advanced Optimizer dan Graphics Unlock Center. Masa aktif 3 bulan dimulai saat aktivasi pertama."
+            else "Masukkan license key USER untuk mengaktifkan NOVA FPS BOOSTER.",
+            14f, Color.LTGRAY
+        ))
+        if (notice.isNotBlank()) root.addView(label(notice, 12f, 0xFFFFB74D.toInt()))
+        val input = EditText(this).apply {
+            hint = "NOVA-XXXXX-XXXXX-XXXXX-XXXXX"
+            setSingleLine(true)
+            setTextColor(Color.WHITE)
+            setHintTextColor(Color.GRAY)
+        }
+        root.addView(input)
+        root.addView(button("ACTIVATE LICENSE") {
+            val key = input.text.toString().trim()
+            if (key.isBlank()) {
+                Toast.makeText(this, "Masukkan license key terlebih dahulu.", Toast.LENGTH_SHORT).show()
+            } else {
+                Toast.makeText(this, "Memeriksa lisensi ke server…", Toast.LENGTH_SHORT).show()
+                licenseClient.activate(key) { result ->
+                    if (result.ok && result.tier == expectedTier) {
+                        Toast.makeText(this, "Lisensi $expectedTier berhasil diaktifkan.", Toast.LENGTH_LONG).show()
+                        if (expectedTier == "USER") showDashboard() else showSupportCenter()
+                    } else {
+                        if (result.ok) licenseClient.clear()
+                        val message = when (result.reason) {
+                            "server_not_configured" -> "Server belum dikonfigurasi. Aplikasi belum dapat mengaktifkan lisensi."
+                            "network_error" -> "Tidak dapat terhubung ke server. Periksa internet dan konfigurasi server."
+                            "expired" -> "Lisensi sudah kedaluwarsa."
+                            "revoked" -> "Lisensi telah dicabut."
+                            "device_limit" -> "Batas perangkat untuk lisensi ini sudah tercapai."
+                            else -> "Lisensi tidak valid atau jenis akses tidak sesuai."
+                        }
+                        Toast.makeText(this, message, Toast.LENGTH_LONG).show()
+                    }
+                }
+            }
+        })
+        if (expectedTier == "SUPPORT") root.addView(button("BACK TO DEVELOPER MENU") { showDashboard() })
+        setContentView(root)
     }
 
     private fun label(text: String, size: Float, color: Int = Color.WHITE, bold: Boolean = false): TextView =
@@ -393,10 +502,9 @@ class MainActivity : Activity() {
                         developerUnlocked = true
                         showKeyCenter()
                     }
-                    BuildConfig.DEV_EDITION && enteredKey == BuildConfig.SUPPORT_ACCESS_KEY -> {
-                        // Support access must never inherit a previously unlocked Developer session.
+                    BuildConfig.DEV_EDITION && enteredKey == BuildConfig.SUPPORT_ACCESS_KEY && BuildConfig.SUPPORT_ACCESS_KEY.isNotBlank() -> {
                         developerUnlocked = false
-                        activateSupportAccess()
+                        showLicenseActivation("SUPPORT")
                     }
                     else -> Toast.makeText(this@MainActivity, "Access key tidak valid.", Toast.LENGTH_SHORT).show()
                 }
@@ -407,57 +515,41 @@ class MainActivity : Activity() {
     }
 
     private fun activateSupportAccess() {
-        if (!BuildConfig.DEV_EDITION) {
-            showDashboard()
-            return
-        }
-        val prefs = getSharedPreferences("nova_support_access", MODE_PRIVATE)
-        var expiresAt = prefs.getLong("expires_at", 0L)
-        if (expiresAt == 0L) {
-            val expiry = Calendar.getInstance().apply { add(Calendar.MONTH, 3) }
-            expiresAt = expiry.timeInMillis
-            prefs.edit()
-                .putLong("activated_at", System.currentTimeMillis())
-                .putLong("expires_at", expiresAt)
-                .apply()
-        }
-        if (System.currentTimeMillis() >= expiresAt) {
-            Toast.makeText(this, "Masa akses Support 3 bulan telah berakhir.", Toast.LENGTH_LONG).show()
-            showDashboard()
-            return
-        }
-        showSupportCenter(expiresAt)
+        showLicenseActivation("SUPPORT")
     }
 
-    private fun showSupportCenter(expiresAt: Long) {
-        if (!BuildConfig.DEV_EDITION || System.currentTimeMillis() >= expiresAt) {
+    private fun showSupportCenter() {
+        if (!BuildConfig.DEV_EDITION || licenseClient.activeTier() != "SUPPORT") {
             showDashboard()
             return
         }
-        val formatter = SimpleDateFormat("dd MMMM yyyy, HH:mm", Locale.getDefault())
+        val expiry = getSharedPreferences("nova_license_session", MODE_PRIVATE)
+            .getString("expires_at", "Diperiksa oleh server") ?: "Diperiksa oleh server"
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(24, 24, 24, 24)
             setBackgroundColor(bg)
             addView(label("NOVA • SUPPORT ACCESS", 22f, cyan, true))
-            addView(label("Status: ACTIVE", 16f, Color.GREEN, true))
-            addView(label("Akses Support berlaku 3 bulan sejak aktivasi pertama.", 14f))
-            addView(label("Berakhir: ${formatter.format(Date(expiresAt))}", 14f, cyan, true))
-            addView(label("Pilih sistem Support Booster:", 15f, Color.WHITE, true))
+            addView(label("Status: SERVER VERIFIED", 16f, Color.GREEN, true))
+            addView(label("Masa akses Support: 3 bulan kalender sejak aktivasi pertama.", 14f))
+            addView(label("Waktu berakhir (server): $expiry", 12f, cyan, true))
             addView(button("ADVANCED OPTIMIZER") { showSupportOptimizer() })
             addView(button("GRAPHICS UNLOCK CENTER") { showGraphicsLab() })
-            addView(label("Catatan: pilihan profil adalah konfigurasi/rekomendasi. Android tidak mengizinkan aplikasi biasa memaksa FPS atau mengubah render grafis game lain.", 12f, Color.LTGRAY))
-            addView(label("Prototipe masa aktif tersimpan lokal. Validasi akun/server dibutuhkan agar masa 3 bulan tidak dapat direset dengan menghapus data.", 12f, Color.LTGRAY))
+            addView(label("Preset adalah rekomendasi; Android tidak mengizinkan aplikasi biasa memaksa FPS atau mengubah render grafis game lain.", 12f, Color.LTGRAY))
+            addView(button("LOG OUT SUPPORT") {
+                licenseClient.clear()
+                showDashboard()
+            })
             addView(button("BACK TO DASHBOARD") { showDashboard() })
         }
         setContentView(root)
     }
 
     private fun showSupportOptimizer() {
-        if (!BuildConfig.DEV_EDITION || !hasActiveSupportAccess()) {
-            showDashboard()
-            return
-        }
+        verifySupportAccess { renderSupportOptimizer() }
+    }
+
+    private fun renderSupportOptimizer() {
         val prefs = getSharedPreferences("nova_support_access", MODE_PRIVATE)
         val selected = prefs.getString("optimizer_profile", "SMART") ?: "SMART"
         val descriptions = mapOf(
@@ -480,15 +572,15 @@ class MainActivity : Activity() {
         }
         root.addView(label(descriptions[selected] ?: descriptions["SMART"]!!, 14f, Color.LTGRAY))
         root.addView(label("Status: profil tersimpan. Tindakan sistem yang tidak diizinkan Android tidak akan dijalankan.", 12f, cyan))
-        root.addView(button("BACK") { activateSupportAccess() })
+        root.addView(button("BACK") { showSupportCenter() })
         setContentView(root)
     }
 
     private fun showGraphicsLab() {
-        if (!BuildConfig.DEV_EDITION || !hasActiveSupportAccess()) {
-            showDashboard()
-            return
-        }
+        verifySupportAccess { renderGraphicsLab() }
+    }
+
+    private fun renderGraphicsLab() {
         val prefs = getSharedPreferences("nova_support_access", MODE_PRIVATE)
         val selected = prefs.getString("graphics_profile", "STANDARD") ?: "STANDARD"
         val profiles = listOf("STANDARD", "VIVID", "HD", "ULTRA")
@@ -513,14 +605,8 @@ class MainActivity : Activity() {
         }
         root.addView(label(details[selected] ?: details["STANDARD"]!!, 14f, Color.LTGRAY))
         root.addView(label("Preset ini menyimpan pilihan dan panduan. Aplikasi tidak dapat membuka opsi grafis tersembunyi atau memaksa game lain berjalan pada HD/Ultra tanpa dukungan resmi game/GPU.", 12f, Color.LTGRAY))
-        root.addView(button("BACK") { activateSupportAccess() })
+        root.addView(button("BACK") { showSupportCenter() })
         setContentView(ScrollView(this).apply { addView(root) })
-    }
-
-    private fun hasActiveSupportAccess(): Boolean {
-        val expiresAt = getSharedPreferences("nova_support_access", MODE_PRIVATE)
-            .getLong("expires_at", 0L)
-        return expiresAt > System.currentTimeMillis()
     }
 
     private fun showKeyCenter() {
