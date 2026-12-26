@@ -13,6 +13,8 @@ import android.content.pm.ApplicationInfo
 import android.graphics.Color
 import android.graphics.Typeface
 import android.os.Bundle
+import android.provider.Settings
+import java.net.InetAddress
 import android.text.InputType
 import android.text.Editable
 import android.text.TextWatcher
@@ -129,6 +131,13 @@ class MainActivity : Activity() {
             11f, Color.LTGRAY
         ))
         content.addView(button("REFRESH SYSTEM METRICS") { showDashboard() })
+        content.addView(label("DNS TUNER • NO VPN", 17f, cyan, true))
+        content.addView(label(
+            "Tes respons DNS sistem. Pilihan Private DNS: Cloudflare (one.one.one.one), Google (dns.google), Quad9 (dns.quad9.net). Penerapan dilakukan melalui pengaturan Android.",
+            11f, Color.LTGRAY
+        ))
+        content.addView(button("ONE-CLICK DNS RESPONSE TEST") { testCurrentDns() })
+        content.addView(button("OPEN ANDROID PRIVATE DNS SETTINGS") { openPrivateDnsSettings() })
         content.addView(label("SELECT A GAME / APP", 17f, Color.WHITE, true))
         val searchInput = EditText(this).apply {
             hint = "Search game or app"
@@ -150,7 +159,7 @@ class MainActivity : Activity() {
         content.addView(ScrollView(this).apply { addView(gameList) }, LinearLayout.LayoutParams(-1, 0, 1f))
         status = label("Choose a game before optimization.", 12f, cyan)
         content.addView(status)
-        content.addView(button("OPTIMIZE  &  LAUNCH SELECTED GAME") { optimizeAndLaunch() })
+        content.addView(button("ONE-CLICK SMART BOOSTER • LAUNCH GAME") { optimizeAndLaunch() })
         root.addView(content, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f))
         setContentView(root)
         loadGames()
@@ -249,21 +258,54 @@ class MainActivity : Activity() {
             append("\nNOVA telah memeriksa kondisi sistem. Android tetap mengatur CPU/GPU; aplikasi ini tidak memaksa FPS, clock, atau menghentikan aplikasi lain.")
         }
 
-        AlertDialog.Builder(this)
-            .setTitle("NOVA SMART SYSTEM CHECK")
-            .setMessage(message)
-            .setPositiveButton("LANJUT BUKA GAME") { _, _ ->
-                val launch = packageManager.getLaunchIntentForPackage(pkg)
-                if (launch != null) {
-                    launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                    status.text = "System check selesai. Membuka $appName."
-                    startActivity(launch)
-                } else {
-                    status.text = "Game ini tidak dapat dibuka."
-                }
+        val summary = buildString {
+            append("NOVA Smart Booster selesai memeriksa kondisi HP. RAM tersedia: ${availableRamMb} MB. Suhu baterai: ${batteryTemperatureText}. Status termal: ${thermalText}.")
+            if (warnings.isNotEmpty()) append(" Perhatian: " + warnings.joinToString(" "))
+            append(" Android tetap mengatur CPU/GPU; NOVA tidak memaksa FPS atau menghentikan aplikasi lain.")
+        }
+        Toast.makeText(this, summary, Toast.LENGTH_LONG).show()
+        val launch = packageManager.getLaunchIntentForPackage(pkg)
+        if (launch != null) {
+            launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            status.text = "Smart check selesai. Membuka $appName."
+            startActivity(launch)
+        } else {
+            status.text = "Game ini tidak dapat dibuka."
+        }
+    }
+
+    private fun testCurrentDns() {
+        Toast.makeText(this, "Menguji DNS yang sedang digunakan…", Toast.LENGTH_SHORT).show()
+        Thread {
+            val started = System.nanoTime()
+            val result = try {
+                InetAddress.getAllByName("one.one.one.one")
+                val elapsedMs = (System.nanoTime() - started) / 1_000_000
+                "Resolusi DNS berhasil dalam ${elapsedMs} ms. Ini mengukur lookup melalui DNS sistem saat ini, bukan kecepatan Wi-Fi keseluruhan."
+            } catch (e: Exception) {
+                "Tes DNS gagal: jaringan atau resolver tidak merespons. Periksa koneksi internet."
             }
-            .setNegativeButton("BATAL", null)
-            .show()
+            runOnUiThread {
+                AlertDialog.Builder(this)
+                    .setTitle("NOVA DNS TUNER")
+                    .setMessage(result + "\n\nPenerapan DNS privat memerlukan konfirmasi di pengaturan Android.")
+                    .setPositiveButton("BUKA PENGATURAN") { _, _ -> openPrivateDnsSettings() }
+                    .setNegativeButton("TUTUP", null)
+                    .show()
+            }
+        }.start()
+    }
+
+    private fun openPrivateDnsSettings() {
+        try {
+            startActivity(Intent(Settings.ACTION_PRIVATE_DNS_SETTINGS))
+        } catch (e: Exception) {
+            try {
+                startActivity(Intent(Settings.ACTION_WIRELESS_SETTINGS))
+            } catch (_: Exception) {
+                Toast.makeText(this, "Pengaturan jaringan tidak tersedia pada perangkat ini.", Toast.LENGTH_LONG).show()
+            }
+        }
     }
 
     private fun showDeveloper() {
