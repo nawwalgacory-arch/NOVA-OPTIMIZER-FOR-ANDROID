@@ -29,6 +29,12 @@ Android-first gaming utility with a landscape black/cyan dashboard.
 - Dashboard reads available/total system RAM and battery temperature from Android when available (snapshot on dashboard open; refresh button reloads them).
 - FPS and CPU/GPU live measurements are not fabricated; they remain unavailable unless supported by a device-specific API.
 
+## DNS Tuner and Smart Booster
+- DNS Tuner works without creating a VPN connection. It copies a selected Private DNS hostname (Cloudflare, Google, or Quad9) and opens Android network settings; the user must manually choose Private DNS provider hostname and save it. Exact settings labels and paths vary by device manufacturer.
+- The DNS response test performs a hostname lookup using the device's currently active resolver. It is not a Wi-Fi throughput test and does not guarantee lower latency or faster downloads.
+- Smart Booster checks Android-reported memory, power-saver, battery-temperature, and thermal information where available, then launches the selected game. It does not change CPU/GPU clocks or guarantee higher FPS.
+- DNS Tuner and Smart Booster are part of the shared dashboard in USER and DEV editions. The Support access tier also receives them with the standard dashboard.
+
 ## Important Android limitations
 A normal third-party Android app cannot universally force GPU clocks, unlock a game's FPS cap, change another app's rendering pipeline, or safely terminate arbitrary background processes. Actual performance changes depend on device-maker APIs, Android version, game support, and user-granted privileges. The current Optimize action launches the selected app; it does not claim to increase FPS.
 
