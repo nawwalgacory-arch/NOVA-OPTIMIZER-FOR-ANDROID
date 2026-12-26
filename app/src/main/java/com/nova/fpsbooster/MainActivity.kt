@@ -46,6 +46,7 @@ class MainActivity : Activity() {
     private lateinit var gameList: LinearLayout
     private val random = SecureRandom()
     private var selectedDuration = "7 DAYS"
+    private var selectedLicenseTier = "USER"
     private var deviceLimit = 1
     private lateinit var licenseClient: LicenseClient
     private var licenseValidationInProgress = false
@@ -659,32 +660,192 @@ class MainActivity : Activity() {
             orientation = LinearLayout.VERTICAL
             setPadding(24, 24, 24, 24)
             setBackgroundColor(bg)
+            addView(label("DEVELOPER • ADMIN LOGIN", 22f, cyan, true))
+            addView(label("Masuk memakai akun admin Supabase yang sudah diberi izin Developer. Kunci admin tidak disimpan di APK.", 13f, Color.LTGRAY))
         }
-        root.addView(label("DEVELOPER • LICENSE KEY CENTER", 22f, cyan, true))
-        root.addView(label("Pilih masa berlaku. Masa aktif dimulai saat aktivasi pertama di server.", 14f))
-        listOf("1 DAY", "7 DAYS", "1 MONTH", "1 YEAR").forEach { duration ->
-            root.addView(button(if (selectedDuration == duration) "✓ $duration" else duration) {
-                selectedDuration = duration
-                showKeyCenter()
+        val email = EditText(this).apply {
+            hint = "Email admin Supabase"
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS
+            setSingleLine(true)
+            setTextColor(Color.WHITE)
+            setHintTextColor(Color.GRAY)
+        }
+        val password = EditText(this).apply {
+            hint = "Password admin"
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+            setSingleLine(true)
+            setTextColor(Color.WHITE)
+            setHintTextColor(Color.GRAY)
+        }
+        root.addView(email)
+        root.addView(password)
+        root.addView(button("SIGN IN TO KEY CENTER") {
+            val e = email.text.toString().trim()
+            val pw = password.text.toString()
+            if (e.isBlank() || pw.isBlank()) {
+                Toast.makeText(this, "Isi email dan password admin.", Toast.LENGTH_SHORT).show()
+            } else {
+                Toast.makeText(this, "Memeriksa akun admin…", Toast.LENGTH_SHORT).show()
+                licenseClient.adminSignIn(e, pw) { login ->
+                    if (!login.ok) {
+                        val message = when (login.reason) {
+                            "server_not_configured" -> "Konfigurasi Supabase belum dipasang."
+                            "network_error" -> "Tidak dapat terhubung ke server."
+                            else -> "Login gagal. Periksa akun dan izin admin."
+                        }
+                        Toast.makeText(this, message, Toast.LENGTH_LONG).show()
+                    } else {
+                        licenseClient.adminListLicenses { check ->
+                            if (check.ok) showKeyCenterDashboard(check.data)
+                            else {
+                                licenseClient.adminSignOut()
+                                Toast.makeText(this, "Akun ini belum terdaftar sebagai Developer admin.", Toast.LENGTH_LONG).show()
+                            }
+                        }
+                    }
+                }
+            }
+        })
+        root.addView(button("BACK") { showDashboard() })
+        setContentView(ScrollView(this).apply { addView(root) })
+    }
+
+    private fun showKeyCenterDashboard(initialData: org.json.JSONObject?) {
+        if (!BuildConfig.DEV_EDITION || !developerUnlocked) {
+            licenseClient.adminSignOut()
+            showDashboard()
+            return
+        }
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(24, 24, 24, 24)
+            setBackgroundColor(bg)
+            addView(label("DEVELOPER • LICENSE KEY CENTER", 22f, cyan, true))
+            addView(label("Key dibuat di server. Masa aktif dimulai saat aktivasi pertama.", 13f, Color.LTGRAY))
+            addView(label("JENIS LISENSI", 14f, cyan, true))
+        }
+        listOf("USER", "SUPPORT").forEach { tier ->
+            root.addView(button(if (selectedLicenseTier == tier) "✓ $tier" else tier) {
+                selectedLicenseTier = tier
+                showKeyCenterDashboard(null)
             })
         }
+        root.addView(label(
+            if (selectedLicenseTier == "SUPPORT") "SUPPORT • 3 bulan kalender • pilih batas perangkat"
+            else "USER • pilih masa aktif • pilih batas perangkat",
+            13f, Color.LTGRAY
+        ))
+        if (selectedLicenseTier == "USER") {
+            listOf("1 DAY", "7 DAYS", "1 MONTH", "1 YEAR").forEach { duration ->
+                root.addView(button(if (selectedDuration == duration) "✓ $duration" else duration) {
+                    selectedDuration = duration
+                    showKeyCenterDashboard(null)
+                })
+            }
+        }
         val limitInput = EditText(this).apply {
-            hint = "Batas perangkat (default 1)"
+            hint = "Batas perangkat (1–100)"
             inputType = InputType.TYPE_CLASS_NUMBER
             setText(deviceLimit.toString())
             setTextColor(Color.WHITE)
             setHintTextColor(Color.GRAY)
         }
         root.addView(limitInput)
-        root.addView(button("GENERATE RANDOM LICENSE KEY") {
+        root.addView(button("GENERATE $selectedLicenseTier LICENSE") {
             deviceLimit = limitInput.text.toString().toIntOrNull()?.coerceIn(1, 100) ?: 1
-            val key = createRandomKey()
-            root.addView(label("KEY: $key\nDurasi: $selectedDuration\nBatas perangkat: $deviceLimit\n\nDEMO: belum aktif dan belum divalidasi server.", 15f, cyan, true))
-            Toast.makeText(this, "Key demo dibuat. Belum berlaku untuk aktivasi user.", Toast.LENGTH_LONG).show()
+            val days = when (selectedDuration) {
+                "1 DAY" -> 1
+                "1 MONTH" -> 30
+                "1 YEAR" -> 365
+                else -> 7
+            }
+            Toast.makeText(this, "Membuat lisensi di server…", Toast.LENGTH_SHORT).show()
+            licenseClient.adminCreateLicense(selectedLicenseTier, days, deviceLimit) { result ->
+                if (result.ok) {
+                    val key = result.data?.optString("licenseKey").orEmpty()
+                    AlertDialog.Builder(this)
+                        .setTitle("LISENSI BERHASIL DIBUAT")
+                        .setMessage("Tier: $selectedLicenseTier\nMasa aktif: " +
+                            if (selectedLicenseTier == "SUPPORT") "3 bulan kalender" else "$days hari" +
+                            "\nBatas perangkat: $deviceLimit\n\nSimpan key ini sekarang. Key lengkap hanya ditampilkan sekali:\n\n$key")
+                        .setPositiveButton("SALIN KEY") { _, _ ->
+                            val clipboard = getSystemService(CLIPBOARD_SERVICE) as ClipboardManager
+                            clipboard.setPrimaryClip(ClipData.newPlainText("NOVA license key", key))
+                            Toast.makeText(this, "Key disalin.", Toast.LENGTH_SHORT).show()
+                        }
+                        .setNegativeButton("TUTUP", null).show()
+                    refreshKeyList(root)
+                } else {
+                    Toast.makeText(this, "Gagal membuat lisensi: ${result.reason}", Toast.LENGTH_LONG).show()
+                }
+            }
         })
-        root.addView(label("Generator ini demo lokal. Aktivasi pertama, expiry, batas perangkat, daftar key aktif, dan revoke perlu backend aman.", 12f, Color.LTGRAY))
-        root.addView(button("BACK") { showDashboard() })
+        root.addView(label("DAFTAR LISENSI TERBARU", 15f, cyan, true))
+        val listContainer = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        root.addView(listContainer)
+        val revokeInput = EditText(this).apply {
+            hint = "Masukkan key lengkap untuk dicabut"
+            setSingleLine(true)
+            setTextColor(Color.WHITE)
+            setHintTextColor(Color.GRAY)
+        }
+        root.addView(revokeInput)
+        root.addView(button("REVOKE LICENSE") {
+            val key = revokeInput.text.toString().trim()
+            if (key.isBlank()) {
+                Toast.makeText(this, "Masukkan key yang ingin dicabut.", Toast.LENGTH_SHORT).show()
+            } else {
+                AlertDialog.Builder(this).setTitle("CABUT LISENSI?")
+                    .setMessage("Lisensi ini tidak akan bisa digunakan lagi setelah server memproses pencabutan.")
+                    .setNegativeButton("BATAL", null)
+                    .setPositiveButton("CABUT") { _, _ ->
+                        licenseClient.adminRevokeLicense(key) { result ->
+                            Toast.makeText(this, if (result.ok) "Lisensi berhasil dicabut." else "Gagal mencabut: ${result.reason}", Toast.LENGTH_LONG).show()
+                            if (result.ok) {
+                                revokeInput.setText("")
+                                refreshKeyList(listContainer)
+                            }
+                        }
+                    }.show()
+            }
+        })
+        root.addView(button("REFRESH LICENSE LIST") { refreshKeyList(listContainer) })
+        root.addView(button("ADMIN LOG OUT") {
+            licenseClient.adminSignOut()
+            developerUnlocked = false
+            showDashboard()
+        })
+        root.addView(button("BACK TO DASHBOARD") { showDashboard() })
         setContentView(ScrollView(this).apply { addView(root) })
+        if (initialData != null) renderLicenseList(initialData, listContainer)
+        else refreshKeyList(listContainer)
+    }
+
+    private fun refreshKeyList(container: LinearLayout) {
+        licenseClient.adminListLicenses { result ->
+            if (result.ok) renderLicenseList(result.data, container)
+            else {
+                container.removeAllViews()
+                container.addView(label("Tidak dapat memuat daftar lisensi: ${result.reason}", 12f, 0xFFFFB74D.toInt()))
+            }
+        }
+    }
+
+    private fun renderLicenseList(data: org.json.JSONObject?, container: LinearLayout) {
+        container.removeAllViews()
+        val items = data?.optJSONArray("licenses")
+        if (items == null || items.length() == 0) {
+            container.addView(label("Belum ada lisensi.", 12f, Color.LTGRAY))
+            return
+        }
+        for (i in 0 until items.length()) {
+            val item = items.optJSONObject(i) ?: continue
+            val expiry = item.optString("expiresAt", "Belum diaktifkan")
+            val details = "Tier: ${item.optString("tier")} • Status: ${item.optString("status")}\n" +
+                "Hint: ${item.optString("keyHint")} • Perangkat: ${item.optInt("deviceCount")}/${item.optInt("deviceLimit")}\n" +
+                "Aktivasi: ${item.optString("activatedAt", "Belum")} • Kedaluwarsa: $expiry"
+            container.addView(label(details, 12f, Color.LTGRAY))
+        }
     }
 
     private fun createRandomKey(): String {
