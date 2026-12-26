@@ -27,7 +27,7 @@ android {
             versionNameSuffix = "-dev"
             resValue("string", "app_name", "NOVA FPS BOOSTER DEV")
             buildConfigField("Boolean", "DEV_EDITION", "true")
-            buildConfigField("String", "DEV_ACCESS_KEY", "DEVELOPER_NOVA_BOOSTER")
+            buildConfigField("String", "DEV_ACCESS_KEY", "\"DEVELOPER_NOVA_BOOSTER\"")
         }
     }
     buildFeatures { buildConfig = true }
