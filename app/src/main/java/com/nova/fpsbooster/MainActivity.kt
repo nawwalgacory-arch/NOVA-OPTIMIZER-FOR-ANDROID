@@ -719,7 +719,7 @@ class MainActivity : Activity() {
             }
         }
         settingCard(left, "◎", "Language", "Choose your preferred language", prefs.getString("language", "English") ?: "English") {
-            val options = arrayOf("English", "Bahasa Indonesia")
+            val options = arrayOf("English", "Indonesia", "Japanese (日本語)", "Portuguese (Português)", "Spanish (Español)")
             AlertDialog.Builder(this).setTitle("Language").setItems(options) { _, index -> prefs.edit().putString("language", options[index]).apply(); showSettingsPage() }.show()
         }
         settingCard(left, "▤", "Clear Cache", "Free up temporary app storage", "CLEAR") {
