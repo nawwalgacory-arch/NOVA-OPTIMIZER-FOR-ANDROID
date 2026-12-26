@@ -128,8 +128,35 @@ class MainActivity : Activity() {
             stats.addView(card, LinearLayout.LayoutParams(0, 90, 1f).apply { setMargins(4, 4, 4, 4) })
         }
         content.addView(stats)
+        val powerManager = getSystemService(POWER_SERVICE) as PowerManager
+        val powerModeText = if (powerManager.isPowerSaveMode) "Hemat daya AKTIF" else "Hemat daya nonaktif"
+        val thermalStatusText = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            when (powerManager.currentThermalStatus) {
+                PowerManager.THERMAL_STATUS_NONE -> "Normal"
+                PowerManager.THERMAL_STATUS_LIGHT -> "Sedikit meningkat"
+                PowerManager.THERMAL_STATUS_MODERATE -> "Sedang"
+                PowerManager.THERMAL_STATUS_SEVERE -> "Panas tinggi"
+                PowerManager.THERMAL_STATUS_CRITICAL -> "Kritis"
+                PowerManager.THERMAL_STATUS_EMERGENCY -> "Darurat"
+                PowerManager.THERMAL_STATUS_SHUTDOWN -> "Menuju shutdown"
+                else -> "Tidak diketahui"
+            }
+        } else {
+            "Tidak didukung Android versi ini"
+        }
+        val readinessText = buildString {
+            append("STATUS PERANGKAT • $thermalStatusText • $powerModeText")
+            if (memoryInfo.lowMemory) append("\nPeringatan: Android melaporkan kondisi RAM rendah.")
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q &&
+                powerManager.currentThermalStatus >= PowerManager.THERMAL_STATUS_SEVERE) {
+                append("\nPeringatan: perangkat panas. Dinginkan sebelum bermain.")
+            }
+        }
+        content.addView(label(readinessText, 12f, if (memoryInfo.lowMemory ||
+            (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q &&
+                powerManager.currentThermalStatus >= PowerManager.THERMAL_STATUS_SEVERE)) 0xFFFFB74D.toInt() else cyan, true))
         content.addView(label(
-            "RAM dan suhu baterai dibaca dari status sistem saat dashboard dibuka. FPS/CPU/GPU real-time tidak tersedia secara universal untuk aplikasi biasa.",
+            "RAM, suhu baterai, status termal, dan mode hemat daya dibaca dari Android saat dashboard dibuka. FPS/CPU/GPU real-time tidak tersedia secara universal untuk aplikasi biasa.",
             11f, Color.LTGRAY
         ))
         content.addView(button("REFRESH SYSTEM METRICS") { showDashboard() })
