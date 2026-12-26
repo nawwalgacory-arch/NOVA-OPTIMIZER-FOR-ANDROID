@@ -2,25 +2,42 @@
 
 Android-first gaming utility with a landscape black/cyan dashboard.
 
-## Editions
-- USER: `gradle assembleUserDebug`
-- DEV: `gradle assembleDevDebug`
+## Editions and access tiers
 
-Application IDs:
-- USER: `com.nova.fpsbooster`
-- DEV: `com.nova.fpsbooster.dev`
+### USER / BASIC APK
+- Standard booster dashboard.
+- Game/app selection and launch.
+- No Advanced Optimizer, Graphics Unlock Center, Developer System, or Key Center.
+- USER flavor has no Developer or Support access keys configured.
 
-## Current prototype
-- Landscape dashboard and app/game selection.
+### DEV APK
+- Includes the Developer access gate.
+- `DEVELOPER_NOVA_BOOSTER` opens the Developer License Key Center prototype.
+- `SUPPORT_NOVA_BOOSTER` opens only the Support Booster area: Advanced Optimizer and Graphics Unlock Center.
+- Support access must not inherit Developer authorization and cannot open Key Center.
+- Developer key session is reset whenever the special-access gate is opened.
+
+## Support Booster prototype
+- Advanced Optimizer profiles: SMART, PERFORMANCE, EXTREME.
+- Graphics presets: STANDARD, VIVID, HD, ULTRA.
+- Profile selections are stored locally on the device.
+- The three-month Support expiry currently uses local app storage and is not account-bound or tamper-resistant. A server-side license service is required for production.
+
+## Current app behavior
+- Game library detects apps marked by Android as games. If Android reports no games, it displays launchable apps as a fallback.
 - Selected app launch action.
-- Separate USER and DEV build flavors.
-- Developer access prototype and license-duration UI placeholders.
+- Status panels do not invent FPS, CPU, GPU, RAM, or thermal measurements.
 
 ## Important Android limitations
-A normal third-party Android app cannot universally force GPU clocks, unlock a game's FPS cap, change another app's rendering pipeline, or safely terminate arbitrary background processes. Actual performance changes depend on device-maker APIs, Android version, game support, and user-granted privileges. The current optimize action performs safe app-side preparation and launches the selected app; it does not claim to increase FPS.
+A normal third-party Android app cannot universally force GPU clocks, unlock a game's FPS cap, change another app's rendering pipeline, or safely terminate arbitrary background processes. Actual performance changes depend on device-maker APIs, Android version, game support, and user-granted privileges. The current Optimize action launches the selected app; it does not claim to increase FPS.
 
-## Licensing
-The developer key shown in this prototype is a local demonstration gate and is extractable from an APK. Do not use it to protect production access. Production key generation, purchase-duration activation (1 day, 7 days, 1 month, 1 year), device limits, revocation, and validation must be implemented with a secure backend and server-side secrets.
+## Licensing and security
+The Developer and Support keys are compiled into the DEV APK and can be extracted. The local Key Center generator is a demonstration only; generated keys are not active licenses. Production key generation, first-activation timing, account/device limits, expiry, revocation, and validation must be implemented by a secure backend with secrets kept server-side.
 
 ## Build
-Use JDK 17 and Android SDK 35. GitHub Actions builds both debug APK variants on pushes to `main`.
+Use JDK 17 and Android SDK 35.
+- USER: `gradle --no-daemon assembleUserDebug`
+- DEV: `gradle --no-daemon assembleDevDebug`
+- Both: `gradle --no-daemon assembleUserDebug assembleDevDebug`
+
+GitHub Actions builds both debug APK variants on pushes to `main`.
