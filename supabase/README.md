@@ -15,8 +15,8 @@ This is the server-side foundation for license activation. Private secrets stay 
 4. Deploy all five Edge Functions: `activate-license`, `check-license`, `admin-create-license`, `admin-list-licenses`, and `admin-revoke-license`.
 5. Set Edge Function secrets: `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, and `NOVA_ADMIN_SECRET`.
 6. NEVER put the service-role key or admin secret in Android, GitHub, or a public website.
-7. Keep normal JWT verification enabled for `activate-license`. Deploy the three admin functions with JWT verification disabled; they authenticate using the private `x-nova-admin-secret` header.
-8. The Android client still needs to be connected to the project's URL and publishable/anon key after the project exists.
+7. Keep normal JWT verification enabled for both `activate-license` and `check-license`. Deploy the three admin functions with JWT verification disabled; they authenticate using the private `x-nova-admin-secret` header.
+8. Add GitHub Actions repository secrets `NOVA_SUPABASE_URL` and `NOVA_SUPABASE_ANON_KEY` to inject the public client configuration into APK builds. For local builds, set the same names in your local `~/.gradle/gradle.properties`. The anon/publishable key is designed for clients; never add the service-role key or admin secret.
 
 ## Endpoint contracts
 
