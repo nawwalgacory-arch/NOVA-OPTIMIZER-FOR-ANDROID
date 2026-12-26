@@ -311,39 +311,31 @@ class FloatingPanelService : Service() {
                         if (!shizukuReady) {
                             android.widget.Toast.makeText(
                                 this@FloatingPanelService,
-                                "Aktifkan layanan Shizuku dan izinkan NOVA melalui menu Settings terlebih dahulu.",
+                                "Shizuku belum aktif. Aktifkan sekali melalui NOVA Settings untuk memakai SYSTEM CLEAN.",
                                 android.widget.Toast.LENGTH_LONG
                             ).show()
                         } else {
-                            val dialog = AlertDialog.Builder(this@FloatingPanelService)
-                                .setTitle("BERSIHKAN CACHE APLIKASI?")
-                                .setMessage("Android akan memangkas cache aplikasi yang aman hingga target ruang kosong 512 MB. Data game, akun, foto, video, dan dokumen tidak diperintahkan untuk dihapus.")
-                                .setNegativeButton("BATAL", null)
-                                .setPositiveButton("BERSIHKAN") { _, _ ->
-                                    android.widget.Toast.makeText(this@FloatingPanelService, "NOVA sedang membersihkan cache melalui Android…", android.widget.Toast.LENGTH_SHORT).show()
-                                    Thread {
-                                        val output = runShizukuCommand("echo NOVA_BEFORE; df -k /data; pm trim-caches 512M; echo NOVA_TRIM_EXIT:\$?; echo NOVA_AFTER; df -k /data")
-                                        val exitCode = output?.let { Regex("NOVA_TRIM_EXIT:(\\d+)").find(it)?.groupValues?.getOrNull(1)?.toIntOrNull() }
-                                        fun availableKb(marker: String): Long? {
-                                            val section = output?.substringAfter(marker, "") ?: return null
-                                            return section.lineSequence().map { it.trim().split(Regex("\\s+")) }
-                                                .firstNotNullOfOrNull { parts ->
-                                                    if (parts.lastOrNull() == "/data") parts.getOrNull(3)?.toLongOrNull() else null
-                                                }
+                            android.widget.Toast.makeText(this@FloatingPanelService, "SYSTEM CLEAN berjalan…", android.widget.Toast.LENGTH_SHORT).show()
+                            Thread {
+                                val output = runShizukuCommand("echo NOVA_BEFORE; df -k /data; pm trim-caches 512M; echo NOVA_TRIM_EXIT:\$?; echo NOVA_AFTER; df -k /data")
+                                val exitCode = output?.let { Regex("NOVA_TRIM_EXIT:(\\d+)").find(it)?.groupValues?.getOrNull(1)?.toIntOrNull() }
+                                fun availableKb(marker: String): Long? {
+                                    val section = output?.substringAfter(marker, "") ?: return null
+                                    return section.lineSequence().map { it.trim().split(Regex("\\s+")) }
+                                        .firstNotNullOfOrNull { parts ->
+                                            if (parts.lastOrNull() == "/data") parts.getOrNull(3)?.toLongOrNull() else null
                                         }
-                                        val before = availableKb("NOVA_BEFORE")
-                                        val after = availableKb("NOVA_AFTER")
-                                        val freed = if (before != null && after != null) ((after - before).coerceAtLeast(0L) * 1024L) else 0L
-                                        handler.post {
-                                            val message = if (exitCode == 0)
-                                                "Pembersihan Android selesai. Ruang kosong bertambah " + (freed / 1048576L) + " MB."
-                                            else "Pembersihan gagal atau tidak didukung perangkat. Periksa Shizuku."
-                                            android.widget.Toast.makeText(this@FloatingPanelService, message, android.widget.Toast.LENGTH_LONG).show()
-                                        }
-                                    }.start()
-                                }.create()
-                            dialog.window?.setType(WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY)
-                            dialog.show()
+                                }
+                                val before = availableKb("NOVA_BEFORE")
+                                val after = availableKb("NOVA_AFTER")
+                                val freed = if (before != null && after != null) ((after - before).coerceAtLeast(0L) * 1024L) else 0L
+                                handler.post {
+                                    val message = if (exitCode == 0)
+                                        "SYSTEM CLEAN selesai. Ruang kosong bertambah " + (freed / 1048576L) + " MB."
+                                    else "SYSTEM CLEAN gagal. Periksa layanan Shizuku."
+                                    android.widget.Toast.makeText(this@FloatingPanelService, message, android.widget.Toast.LENGTH_LONG).show()
+                                }
+                            }.start()
                         }
                     }
                 })
