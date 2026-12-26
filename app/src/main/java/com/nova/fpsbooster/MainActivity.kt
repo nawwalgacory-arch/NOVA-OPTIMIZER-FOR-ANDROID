@@ -686,7 +686,7 @@ class MainActivity : Activity() {
         val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         val boost = premiumCard().apply { gravity = Gravity.CENTER; addView(label("⚡", 48f, cyan, true).apply { gravity = Gravity.CENTER }); addView(label("OPTIMIZATION READY", 14f, Color.WHITE, true).apply { gravity = Gravity.CENTER }); addView(button("⚡  BOOST") { if (selectedPackage == null) { Toast.makeText(this@MainActivity, "Pilih game terlebih dahulu.", Toast.LENGTH_LONG).show(); showGameLibrary() } else performOptimizeAndLaunch() }.apply { textSize = 18f; background = GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, intArrayOf(Color.rgb(0, 111, 255), Color.rgb(0, 205, 240))).apply { cornerRadius = dp(14).toFloat() } }, LinearLayout.LayoutParams(-1, dp(58)).apply { topMargin = dp(12) }) }
         row.addView(boost, LinearLayout.LayoutParams(0, dp(230), 1f).apply { marginEnd = dp(8) })
-        val checklist = premiumCard().apply { addView(label("BOOST CHECKLIST", 15f, cyan, true)); listOf("Check RAM usage", "Check battery temperature", "Check thermal status", "Check power saving mode").forEach { addView(label("✓   $it", 12f, Color.WHITE)) }; addView(label("Android tetap mengatur CPU/GPU; FPS tidak dijamin.", 10f, Color.LTGRAY)) }
+        val checklist = premiumCard().apply { addView(label("BOOST CHECKLIST", 15f, cyan, true)); listOf("Read available RAM", "Read battery temperature", "Check Android thermal status", "Check battery saver state").forEach { addView(label("✓   $it", 12f, Color.WHITE)) }; addView(label("BOOST menjalankan pemeriksaan sistem lalu membuka game. Tidak mengubah clock CPU/GPU.", 10f, Color.LTGRAY)) }
         row.addView(checklist, LinearLayout.LayoutParams(0, dp(230), 1.2f)); body.addView(row, LinearLayout.LayoutParams(-1, dp(240)))
         val prefs = getSharedPreferences("nova_ui_preferences", MODE_PRIVATE); val enabled = prefs.getBoolean("auto_boost", false)
         body.addView(button(if (enabled) "⚡  AUTO BOOST: ON" else "⚡  AUTO BOOST: OFF") { prefs.edit().putBoolean("auto_boost", !enabled).apply(); showOptimizerPage() })
@@ -728,21 +728,21 @@ class MainActivity : Activity() {
                 Toast.makeText(this, "Temporary cache cleared ($count items).", Toast.LENGTH_SHORT).show()
             }.show()
         }
-        settingCard(left, "↗", "Performance Mode", "Choose the preferred profile", prefs.getString("performance_mode", "Balanced") ?: "Balanced") {
+        settingCard(left, "↗", "Performance Mode", "NOVA app profile preference (not a system clock change)", prefs.getString("performance_mode", "Balanced") ?: "Balanced") {
             val options = arrayOf("Balanced", "Performance", "Power Saving")
             AlertDialog.Builder(this).setTitle("Performance Mode").setItems(options) { _, index -> prefs.edit().putString("performance_mode", options[index]).apply(); showSettingsPage() }.show()
         }
-        toggleCard(left, "♨", "Overheat Protection", "Monitor Android thermal status", "overheat_protection", true)
-        toggleCard(right, "♟", "Notifications", "Important app notifications", "notifications_enabled", true) {
+        toggleCard(left, "♨", "Overheat Protection", "Include thermal warnings before launching a game", "overheat_protection", true)
+        settingCard(right, "♟", "Notifications", "Manage NOVA notifications in Android settings", "SYSTEM") {
             try { startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, packageName)) } catch (_: Exception) { Toast.makeText(this, "Open Android app notification settings manually.", Toast.LENGTH_LONG).show() }
         }
         toggleCard(right, "⚡", "Auto Boost", "Remember Auto Boost preference", "auto_boost", false)
-        toggleCard(right, "🎮", "Floating Panel", "Allow display over other apps", "floating_panel_enabled", false) {
+        settingCard(right, "🎮", "Overlay Permission", if (Settings.canDrawOverlays(this)) "Android overlay permission granted; floating panel module is not implemented yet" else "Allow NOVA to display over other apps", if (Settings.canDrawOverlays(this)) "GRANTED" else "ALLOW") {
             if (!Settings.canDrawOverlays(this)) {
                 try { startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, android.net.Uri.parse("package:$packageName"))) } catch (_: Exception) { Toast.makeText(this, "Overlay permission settings unavailable.", Toast.LENGTH_LONG).show() }
-            } else { prefs.edit().putBoolean("floating_panel_enabled", true).apply(); Toast.makeText(this, "Overlay permission is available.", Toast.LENGTH_SHORT).show() }
+            } else { AlertDialog.Builder(this).setTitle("Overlay permission granted").setMessage("Android allows NOVA to draw over other apps. The floating game panel itself is not included in this build yet.").setPositiveButton("OK", null).show() }
         }
-        settingCard(right, "▥", "Performance Overlay", "Show supported performance information", "OPEN  ›") { showMonitorPage() }
+        settingCard(right, "▥", "Performance Overlay", "Open supported system metrics (not an in-game overlay)", "OPEN  ›") { showMonitorPage() }
         body.addView(columns, LinearLayout.LayoutParams(-1, -2))
         val about = premiumCard().apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; addView(label("ⓘ", 34f, cyan, true), LinearLayout.LayoutParams(dp(58), -2)); val details = LinearLayout(this@MainActivity).apply { orientation = LinearLayout.VERTICAL; addView(label("About NOVA FPS BOOSTER", 15f, Color.WHITE, true)); addView(label("Version: ${BuildConfig.VERSION_NAME}", 11f, Color.LTGRAY)); addView(label("Developer: NOVA", 11f, Color.LTGRAY)); addView(label("NOVA FPS BOOSTER for Android", 10f, Color.LTGRAY)) }; addView(details, LinearLayout.LayoutParams(0, -2, 1f)); addView(button("CHECK UPDATE") { Toast.makeText(this@MainActivity, "Update check is not configured yet.", Toast.LENGTH_LONG).show() }) }
         body.addView(about, LinearLayout.LayoutParams(-1, dp(100)).apply { topMargin = dp(2) })
@@ -886,9 +886,10 @@ class MainActivity : Activity() {
         val warnings = mutableListOf<String>()
         if (memoryInfo.lowMemory) warnings.add("RAM sistem sedang rendah.")
         if (powerSaveEnabled) warnings.add("Mode hemat daya aktif; performa dapat dibatasi perangkat.")
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q &&
+        if (getSharedPreferences("nova_ui_preferences", MODE_PRIVATE).getBoolean("overheat_protection", true) &&
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q &&
             powerManager.currentThermalStatus >= PowerManager.THERMAL_STATUS_SEVERE) {
-            warnings.add("Suhu perangkat tinggi. Pertimbangkan mendinginkan perangkat sebelum bermain.")
+            warnings.add("Overheat Protection aktif: suhu perangkat tinggi. Dinginkan perangkat sebelum bermain.")
         }
 
         val message = buildString {
