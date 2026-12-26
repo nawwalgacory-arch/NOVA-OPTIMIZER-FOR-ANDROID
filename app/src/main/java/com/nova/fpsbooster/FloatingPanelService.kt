@@ -62,6 +62,11 @@ class FloatingPanelService : Service() {
         handler.post(refresh)
     }
 
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        intent?.getStringExtra(EXTRA_TARGET_PACKAGE)?.let { targetPackage = it }
+        return START_STICKY
+    }
+
     private fun buildPanel() {
         val bubble = TextView(this).apply {
             text = "N"; textSize = 21f; gravity = Gravity.CENTER
