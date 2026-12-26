@@ -511,6 +511,7 @@ class MainActivity : Activity() {
     private fun showDeveloper() {
         // Always require a fresh key check when entering the special-access gate.
         developerUnlocked = false
+        licenseClient.adminSignOut()
         if (!BuildConfig.DEV_EDITION) {
             showDashboard()
             return
@@ -815,7 +816,11 @@ class MainActivity : Activity() {
             developerUnlocked = false
             showDashboard()
         })
-        root.addView(button("BACK TO DASHBOARD") { showDashboard() })
+        root.addView(button("BACK TO DASHBOARD") {
+            licenseClient.adminSignOut()
+            developerUnlocked = false
+            showDashboard()
+        })
         setContentView(ScrollView(this).apply { addView(root) })
         if (initialData != null) renderLicenseList(initialData, listContainer)
         else refreshKeyList(listContainer)
