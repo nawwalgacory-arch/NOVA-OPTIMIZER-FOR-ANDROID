@@ -97,7 +97,7 @@ class MainActivity : Activity() {
             stats.addView(card, LinearLayout.LayoutParams(0, 90, 1f).apply { setMargins(4, 4, 4, 4) })
         }
         content.addView(stats)
-        content.addView(label("SELECT A GAME", 17f, Color.WHITE, true))
+        content.addView(label("SELECT A GAME / APP", 17f, Color.WHITE, true))
         gameList = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         content.addView(ScrollView(this).apply { addView(gameList) }, LinearLayout.LayoutParams(-1, 0, 1f))
         status = label("Choose a game before optimization.", 12f, cyan)
@@ -131,7 +131,7 @@ class MainActivity : Activity() {
             status.text = "Select a game first."
             return
         }
-        status.text = "Preparing supported app-side settings. Launching…"
+        status.text = "Launching selected game. Android controls system-level CPU/GPU performance; no forced FPS changes are applied."
         val launch = packageManager.getLaunchIntentForPackage(pkg)
         if (launch != null) {
             launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
