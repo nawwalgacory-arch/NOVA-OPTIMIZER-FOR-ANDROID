@@ -719,7 +719,7 @@ class MainActivity : Activity() {
                 showSettingsPage()
             }
         }
-        settingCard(left, "◎", "Language", "Choose your preferred language", prefs.getString("language", "English") ?: "English") {
+        settingCard(left, "◎", "Language", "Saved language preference; full interface translation is still in progress", prefs.getString("language", "English") ?: "English") {
             val options = arrayOf("English", "Indonesia", "Japanese (日本語)", "Portuguese (Português)", "Spanish (Español)")
             AlertDialog.Builder(this).setTitle("Language").setItems(options) { _, index -> prefs.edit().putString("language", options[index]).apply(); showSettingsPage() }.show()
         }
@@ -737,7 +737,7 @@ class MainActivity : Activity() {
         settingCard(right, "♟", "Notifications", "Manage NOVA notifications in Android settings", "SYSTEM") {
             try { startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, packageName)) } catch (_: Exception) { Toast.makeText(this, "Open Android app notification settings manually.", Toast.LENGTH_LONG).show() }
         }
-        toggleCard(right, "⚡", "Auto Boost", "Remember Auto Boost preference", "auto_boost", false)
+        toggleCard(right, "⚡", "Auto Boost", "Run NOVA system checks before launching the selected game from My Games", "auto_boost", false)
         settingCard(right, "🎮", "Overlay Permission", if (Settings.canDrawOverlays(this)) "Android overlay permission granted; floating panel module is not implemented yet" else "Allow NOVA to display over other apps", if (Settings.canDrawOverlays(this)) "GRANTED" else "ALLOW") {
             if (!Settings.canDrawOverlays(this)) {
                 try { startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, android.net.Uri.parse("package:$packageName"))) } catch (_: Exception) { Toast.makeText(this, "Overlay permission settings unavailable.", Toast.LENGTH_LONG).show() }
