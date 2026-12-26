@@ -369,11 +369,11 @@ class FloatingPanelService : Service() {
         for (layer in layers) {
             val quotedLayer = layer.replace("'", "'\\''")
             val output = runShizukuCommand("dumpsys SurfaceFlinger --latency '$quotedLayer'") ?: continue
-            val timestamps = output.lineSequence().mapNotNull { line ->
+            val timestamps: List<Long> = output.lineSequence().mapNotNull { line ->
                 val values = line.trim().split(Regex("\\s+")).mapNotNull { it.toLongOrNull() }
                 // SurfaceFlinger latency rows: desired-present, actual-present, frame-ready (nanoseconds).
                 values.getOrNull(1)?.takeIf { it > 0L }
-            }.distinct().takeLast(90).toList()
+            }.distinct().toList().takeLast(90)
             if (timestamps.size < 2) continue
             val elapsedNs = timestamps.last() - timestamps.first()
             if (elapsedNs <= 0L) continue
