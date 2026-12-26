@@ -154,7 +154,7 @@ class MainActivity : Activity() {
         if (expectedTier == "USER") dashboardVisible = false
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(28, 24, 28, 24)
+            setPadding(dp(28), dp(24), dp(28), dp(24))
             setBackgroundColor(bg)
         }
         root.addView(label("NOVA • $expectedTier LICENSE", 24f, cyan, true))
@@ -362,7 +362,7 @@ class MainActivity : Activity() {
             textSize = size
             setTextColor(color)
             if (bold) setTypeface(typeface, Typeface.BOLD)
-            setPadding(14, 10, 14, 10)
+            setPadding(dp(14), dp(10), dp(14), dp(10))
         }
 
     private fun button(text: String, action: () -> Unit): Button =
@@ -371,16 +371,16 @@ class MainActivity : Activity() {
             setTextColor(Color.WHITE)
             background = GradientDrawable().apply {
                 shape = GradientDrawable.RECTANGLE
-                cornerRadius = 12f
+                cornerRadius = dp(12).toFloat()
                 setColor(Color.rgb(14, 31, 46))
-                setStroke(1, Color.rgb(0, 150, 185))
+                setStroke(dp(1), Color.rgb(0, 150, 185))
             }
             isAllCaps = false
             gravity = Gravity.CENTER
             textSize = 12f
-            minHeight = 42
-            minimumHeight = 42
-            setPadding(10, 8, 10, 8)
+            minHeight = dp(42)
+            minimumHeight = dp(42)
+            setPadding(dp(10), dp(8), dp(10), dp(8))
             stateListAnimator = null
             setOnClickListener { action() }
         }
@@ -416,7 +416,7 @@ class MainActivity : Activity() {
 
         val content = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(16, 8, 8, 8)
+            setPadding(dp(16), dp(8), dp(8), dp(8))
         }
         content.addView(label("NOVA  /  PERFORMANCE", 22f, cyan, true))
         content.addView(label("ANDROID GAMING • SMART OPTIMIZATION", 12f, Color.LTGRAY))
@@ -489,11 +489,11 @@ class MainActivity : Activity() {
             background = GradientDrawable().apply {
                 cornerRadius = 16f
                 setColor(cyan)
-                setStroke(1, Color.WHITE)
+                setStroke(dp(1), Color.WHITE)
             }
             setTextColor(Color.rgb(3, 15, 24))
             textSize = 15f
-            minHeight = 52
+            minHeight = dp(52)
         })
         content.addView(button("TEST ALL DNS PROVIDERS") { verifyUserAccess { runDnsAutoSelection() } })
         content.addView(label("GAME LIBRARY", 17f, Color.WHITE, true))
@@ -868,7 +868,7 @@ class MainActivity : Activity() {
         }
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(24, 24, 24, 24)
+            setPadding(dp(24), dp(24), dp(24), dp(24))
             setBackgroundColor(bg)
             addView(label("SPECIAL ACCESS", 22f, cyan, true))
             addView(label("Developer key opens Key Center. Support access uses a separate server-issued license key.", 13f, Color.LTGRAY))
@@ -914,7 +914,7 @@ class MainActivity : Activity() {
             .getString("expires_at", "Diperiksa oleh server") ?: "Diperiksa oleh server"
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(24, 24, 24, 24)
+            setPadding(dp(24), dp(24), dp(24), dp(24))
             setBackgroundColor(bg)
             addView(label("NOVA • SUPPORT ACCESS", 22f, cyan, true))
             addView(label("Status: SERVER VERIFIED", 16f, Color.GREEN, true))
@@ -946,7 +946,7 @@ class MainActivity : Activity() {
         )
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(24, 24, 24, 24)
+            setPadding(dp(24), dp(24), dp(24), dp(24))
             setBackgroundColor(bg)
             addView(label("SUPPORT • ADVANCED OPTIMIZER", 22f, cyan, true))
             addView(label("Pilih profil optimasi", 15f, Color.WHITE, true))
@@ -979,7 +979,7 @@ class MainActivity : Activity() {
         )
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(24, 24, 24, 24)
+            setPadding(dp(24), dp(24), dp(24), dp(24))
             setBackgroundColor(bg)
             addView(label("SUPPORT • GRAPHICS UNLOCK CENTER", 22f, cyan, true))
             addView(label("Pilih preset grafis", 15f, Color.WHITE, true))
@@ -1003,7 +1003,7 @@ class MainActivity : Activity() {
         }
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(24, 24, 24, 24)
+            setPadding(dp(24), dp(24), dp(24), dp(24))
             setBackgroundColor(bg)
             addView(label("DEVELOPER • ADMIN LOGIN", 22f, cyan, true))
             addView(label("Masuk memakai akun admin Supabase yang sudah diberi izin Developer. Kunci admin tidak disimpan di APK.", 13f, Color.LTGRAY))
@@ -1063,7 +1063,7 @@ class MainActivity : Activity() {
         }
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(24, 24, 24, 24)
+            setPadding(dp(24), dp(24), dp(24), dp(24))
             setBackgroundColor(bg)
             addView(label("DEVELOPER • LICENSE KEY CENTER", 22f, cyan, true))
             addView(label("Key dibuat di server. Masa aktif dimulai saat aktivasi pertama.", 13f, Color.LTGRAY))
