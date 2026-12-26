@@ -352,7 +352,7 @@ class MainActivity : Activity() {
             setBackgroundColor(panel)
         }
         nav.addView(label("N", 34f, cyan, true))
-        nav.addView(label("NOVA\\nFPS BOOSTER", 15f, Color.WHITE, true))
+        nav.addView(label("NOVA\nFPS BOOSTER", 15f, Color.WHITE, true))
         nav.addView(button("OVERVIEW") { showDashboard() })
         nav.addView(button("GAME LIBRARY") { showGameLibrary() })
         nav.addView(button("OPTIMIZER") { showOptimizerPage() })
