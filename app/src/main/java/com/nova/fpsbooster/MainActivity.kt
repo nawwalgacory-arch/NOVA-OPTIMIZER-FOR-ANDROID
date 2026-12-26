@@ -468,16 +468,19 @@ class MainActivity : Activity() {
                 setStroke(dp(1), Color.rgb(27, 48, 63))
             }
         }
-        nav.addView(label("N", 34f, cyan, true).apply { gravity = Gravity.CENTER })
+        nav.addView(label("N", 38f, cyan, true).apply { gravity = Gravity.CENTER })
         nav.addView(label("NOVA FPS\nBOOSTER", 14f, Color.WHITE, true).apply {
             gravity = Gravity.CENTER
             textAlignment = View.TEXT_ALIGNMENT_CENTER
         })
-        nav.addView(label("MAIN MENU", 9f, Color.GRAY, true))
-        addNavButton(nav, "▣  DASHBOARD") { showDashboard() }
-        addNavButton(nav, "▦  GAME LIBRARY") { showGameLibrary() }
-        addNavButton(nav, "◉  MONITOR") { showMonitorPage() }
-        if (BuildConfig.DEV_EDITION) addNavButton(nav, "⚙  DEVELOPER") { showDeveloper() }
+        nav.addView(label("GAMING CENTER", 9f, Color.GRAY, true))
+        addNavButton(nav, "⌂  HOME") { showDashboard() }
+        addNavButton(nav, "▦  MY GAMES") { showGameLibrary() }
+        addNavButton(nav, "▣  BATTERY") { showBatteryPage() }
+        addNavButton(nav, "▥  FPS MONITOR") { showMonitorPage() }
+        addNavButton(nav, "⚡  OPTIMIZE") { showOptimizerPage() }
+        addNavButton(nav, "⚙  SETTINGS") { showSettingsPage() }
+        if (BuildConfig.DEV_EDITION) addNavButton(nav, "◆  DEVELOPER") { showDeveloper() }
         nav.addView(View(this), LinearLayout.LayoutParams(1, 0, 1f))
         nav.addView(label(if (BuildConfig.DEV_EDITION) "DEV EDITION" else "USER EDITION",
             9f, cyan, true).apply { gravity = Gravity.CENTER })
@@ -554,10 +557,9 @@ class MainActivity : Activity() {
             marginStart = dp(5); marginEnd = dp(5)
         }
         gauges.addView(gaugeCard("CPU", null, "N/A", "Data CPU tidak tersedia"), cardParams)
-        gauges.addView(gaugeCard("RAM", ramUsedPercent, "$ramUsedPercent%", "$availableRamMb MB tersedia"),
+        gauges.addView(gaugeCard("GPU", null, "N/A", "Data GPU tidak tersedia"),
             LinearLayout.LayoutParams(0, dp(154), 1f).apply { marginStart = dp(5); marginEnd = dp(5) })
-        gauges.addView(gaugeCard("BATTERY", batteryPercent,
-            batteryPercent?.let { "$it%" } ?: "N/A", batteryTemperatureText),
+        gauges.addView(gaugeCard("RAM", ramUsedPercent, "$ramUsedPercent%", "$availableRamMb MB tersedia"),
             LinearLayout.LayoutParams(0, dp(154), 1f).apply { marginStart = dp(5); marginEnd = dp(5) })
         main.addView(gauges, LinearLayout.LayoutParams(-1, dp(164)).apply {
             topMargin = dp(2); bottomMargin = dp(8)
@@ -631,34 +633,22 @@ class MainActivity : Activity() {
     }
 
     private fun createSectionPage(title: String, subtitle: String): LinearLayout {
-        val root = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            setBackgroundColor(bg)
-            setPadding(dp(12), dp(12), dp(12), dp(12))
-        }
-        val nav = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(8), dp(8), dp(8), dp(8))
-            setBackgroundColor(panel)
-        }
-        nav.addView(label("N", 34f, cyan, true))
-        nav.addView(label("NOVA\nFPS BOOSTER", 15f, Color.WHITE, true))
-        addNavButton(nav, "OVERVIEW") { showDashboard() }
-        addNavButton(nav, "GAME LIBRARY") { showGameLibrary() }
-        addNavButton(nav, "MONITOR") { showMonitorPage() }
-        if (BuildConfig.DEV_EDITION) addNavButton(nav, "KEY CENTER") { showDeveloper() }
+        val root = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setBackgroundColor(bg); setPadding(dp(10), dp(10), dp(10), dp(10)) }
+        val nav = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(8), dp(12), dp(8), dp(12)); background = GradientDrawable().apply { setColor(Color.rgb(5, 12, 22)); cornerRadius = dp(16).toFloat(); setStroke(dp(1), Color.rgb(20, 67, 105)) } }
+        nav.addView(label("N", 38f, cyan, true).apply { gravity = Gravity.CENTER })
+        nav.addView(label("NOVA\\nFPS BOOSTER", 13f, Color.WHITE, true).apply { gravity = Gravity.CENTER; textAlignment = View.TEXT_ALIGNMENT_CENTER })
+        addNavButton(nav, "⌂  HOME") { showDashboard() }
+        addNavButton(nav, "▦  MY GAMES") { showGameLibrary() }
+        addNavButton(nav, "▣  BATTERY") { showBatteryPage() }
+        addNavButton(nav, "▥  FPS MONITOR") { showMonitorPage() }
+        addNavButton(nav, "⚡  OPTIMIZE") { showOptimizerPage() }
+        addNavButton(nav, "⚙  SETTINGS") { showSettingsPage() }
+        if (BuildConfig.DEV_EDITION) addNavButton(nav, "◆  DEVELOPER") { showDeveloper() }
+        nav.addView(View(this), LinearLayout.LayoutParams(1, 0, 1f))
         root.addView(nav, LinearLayout.LayoutParams(dp(190), -1))
-        val body = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(18), dp(12), dp(12), dp(12))
-            addView(label(title, 22f, cyan, true))
-            addView(label(subtitle, 12f, Color.LTGRAY))
-        }
-        root.addView(body, LinearLayout.LayoutParams(0, -1, 1f))
-        setContentView(root)
-        return body
+        val body = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(18), dp(12), dp(12), dp(12)); addView(label(title, 25f, Color.WHITE, true)); addView(label(subtitle, 12f, Color.LTGRAY)); addView(View(this@MainActivity).apply { setBackgroundColor(Color.rgb(18, 75, 116)) }, LinearLayout.LayoutParams(-1, dp(1)).apply { topMargin = dp(8); bottomMargin = dp(12) }) }
+        root.addView(body, LinearLayout.LayoutParams(0, -1, 1f)); setContentView(root); return body
     }
-
     private fun showGameLibrary() {
         val body = createSectionPage("GAME LIBRARY", "Pilih game yang terpasang di perangkat.")
         val search = EditText(this).apply {
@@ -688,20 +678,40 @@ class MainActivity : Activity() {
     }
 
     private fun showOptimizerPage() {
-        val body = createSectionPage("SMART OPTIMIZER", "Periksa kondisi sistem lalu buka game pilihan.")
-        val chosen = selectedPackage?.let { pkg ->
-            try { packageManager.getApplicationInfo(pkg, 0) } catch (_: Exception) { null }
-        }
-        val selectedName = chosen?.let { packageManager.getApplicationLabel(it).toString() } ?: "Belum ada game dipilih"
-        body.addView(label("GAME TERPILIH", 14f, cyan, true))
-        body.addView(label(selectedName, 18f, Color.WHITE, true))
-        status = label("Pilih game terlebih dahulu bila belum ada pilihan.", 12f, cyan)
-        body.addView(status)
-        body.addView(button("PILIH / GANTI GAME") { showGameLibrary() })
-        body.addView(button("BOOST & LAUNCH GAME") { optimizeAndLaunch() })
-        body.addView(label("NOVA memeriksa RAM, suhu baterai, status termal, dan mode hemat daya. Android tetap mengatur CPU/GPU.", 12f, Color.LTGRAY))
+        val chosen = selectedPackage?.let { try { packageManager.getApplicationInfo(it, 0) } catch (_: Exception) { null } }
+        val name = chosen?.let { packageManager.getApplicationLabel(it).toString() } ?: "Belum ada game dipilih"
+        val body = createSectionPage("Optimize", "Optimalkan game yang kamu pilih sebelum bermain.")
+        val game = premiumCard().apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; val icon = ImageView(this@MainActivity).apply { if (chosen != null) setImageDrawable(chosen.loadIcon(packageManager)) else setImageResource(android.R.drawable.sym_def_app_icon) }; addView(icon, LinearLayout.LayoutParams(dp(64), dp(64))); val info = LinearLayout(this@MainActivity).apply { orientation = LinearLayout.VERTICAL; addView(label("SELECTED GAME", 10f, cyan, true)); addView(label(name, 18f, Color.WHITE, true)); addView(label(chosen?.packageName ?: "Pilih dari My Games", 10f, Color.LTGRAY)) }; addView(info, LinearLayout.LayoutParams(0, -2, 1f)); addView(button("CHANGE GAME") { showGameLibrary() }) }
+        body.addView(game, LinearLayout.LayoutParams(-1, dp(100)).apply { bottomMargin = dp(10) })
+        val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        val boost = premiumCard().apply { gravity = Gravity.CENTER; addView(label("⚡", 48f, cyan, true).apply { gravity = Gravity.CENTER }); addView(label("OPTIMIZATION READY", 14f, Color.WHITE, true).apply { gravity = Gravity.CENTER }); addView(button("⚡  BOOST") { if (selectedPackage == null) { Toast.makeText(this@MainActivity, "Pilih game terlebih dahulu.", Toast.LENGTH_LONG).show(); showGameLibrary() } else performOptimizeAndLaunch() }.apply { textSize = 18f; background = GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, intArrayOf(Color.rgb(0, 111, 255), Color.rgb(0, 205, 240))).apply { cornerRadius = dp(14).toFloat() } }, LinearLayout.LayoutParams(-1, dp(58)).apply { topMargin = dp(12) }) }
+        row.addView(boost, LinearLayout.LayoutParams(0, dp(230), 1f).apply { marginEnd = dp(8) })
+        val checklist = premiumCard().apply { addView(label("BOOST CHECKLIST", 15f, cyan, true)); listOf("Check RAM usage", "Check battery temperature", "Check thermal status", "Check power saving mode").forEach { addView(label("✓   $it", 12f, Color.WHITE)) }; addView(label("Android tetap mengatur CPU/GPU; FPS tidak dijamin.", 10f, Color.LTGRAY)) }
+        row.addView(checklist, LinearLayout.LayoutParams(0, dp(230), 1.2f)); body.addView(row, LinearLayout.LayoutParams(-1, dp(240)))
+        val prefs = getSharedPreferences("nova_ui_preferences", MODE_PRIVATE); val enabled = prefs.getBoolean("auto_boost", false)
+        body.addView(button(if (enabled) "⚡  AUTO BOOST: ON" else "⚡  AUTO BOOST: OFF") { prefs.edit().putBoolean("auto_boost", !enabled).apply(); showOptimizerPage() })
     }
 
+    private fun showSettingsPage() {
+        val body = createSectionPage("Settings", "Atur preferensi NOVA FPS BOOSTER."); val prefs = getSharedPreferences("nova_ui_preferences", MODE_PRIVATE)
+        fun row(title: String, detail: String, action: () -> Unit) { val card = premiumCard(); card.addView(label(title, 15f, Color.WHITE, true)); card.addView(label(detail, 10f, Color.LTGRAY)); card.setOnClickListener { action() }; body.addView(card, LinearLayout.LayoutParams(-1, dp(64)).apply { bottomMargin = dp(7) }) }
+        row("Language", "English / Bahasa Indonesia") { val options = arrayOf("English", "Bahasa Indonesia"); AlertDialog.Builder(this).setTitle("Language").setItems(options) { _, i -> prefs.edit().putString("language", options[i]).apply() }.show() }
+        row("Clear Cache", "Bersihkan cache sementara aplikasi") { AlertDialog.Builder(this).setTitle("Clear Cache").setMessage("Bersihkan cache sementara NOVA?").setNegativeButton("BATAL", null).setPositiveButton("CLEAR") { _, _ -> cacheDir.listFiles()?.forEach { it.deleteRecursively() }; Toast.makeText(this, "Cache sementara dibersihkan.", Toast.LENGTH_SHORT).show() }.show() }
+        row("Performance Mode", "Balanced / Performance / Power Saving") { val options = arrayOf("Balanced", "Performance", "Power Saving"); AlertDialog.Builder(this).setTitle("Performance Mode").setItems(options) { _, i -> prefs.edit().putString("performance_mode", options[i]).apply(); Toast.makeText(this, "Preferensi disimpan; Android tetap mengatur performa.", Toast.LENGTH_LONG).show() }.show() }
+        row("Overheat Protection", "Pemantauan status termal Android") { val on = prefs.getBoolean("overheat_protection", true); prefs.edit().putBoolean("overheat_protection", !on).apply(); Toast.makeText(this, if (!on) "Pemantauan aktif." else "Pemantauan nonaktif.", Toast.LENGTH_SHORT).show() }
+        row("Notifications", "Notifikasi penting aplikasi") { Toast.makeText(this, "Notifikasi mengikuti izin Android.", Toast.LENGTH_SHORT).show() }
+        row("Floating Panel", "Izin tampil di atas aplikasi lain") { if (!Settings.canDrawOverlays(this)) try { startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, android.net.Uri.parse("package:$packageName"))) } catch (_: Exception) { Toast.makeText(this, "Pengaturan overlay tidak tersedia.", Toast.LENGTH_LONG).show() } else Toast.makeText(this, "Izin overlay tersedia.", Toast.LENGTH_SHORT).show() }
+        row("Performance Overlay", "Data hanya tampil jika tersedia dari perangkat") { Toast.makeText(this, "FPS/CPU/GPU memerlukan sumber data yang didukung.", Toast.LENGTH_LONG).show() }
+        row("About NOVA FPS BOOSTER", "Version " + BuildConfig.VERSION_NAME) { AlertDialog.Builder(this).setTitle("NOVA FPS BOOSTER").setMessage("Version " + BuildConfig.VERSION_NAME).setPositiveButton("OK", null).show() }
+    }
+
+    private fun showBatteryPage() {
+        val body = createSectionPage("Battery", "Status baterai dan suhu perangkat."); val battery = registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+        val level = battery?.getIntExtra(BatteryManager.EXTRA_LEVEL, -1) ?: -1; val scale = battery?.getIntExtra(BatteryManager.EXTRA_SCALE, -1) ?: -1; val percent = if (level >= 0 && scale > 0) level * 100 / scale else -1
+        val temp = battery?.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, -1) ?: -1; val tempText = if (temp >= 0) String.format(Locale.ROOT, "%.1f °C", temp / 10f) else "Unavailable"
+        val health = when (battery?.getIntExtra(BatteryManager.EXTRA_HEALTH, -1)) { BatteryManager.BATTERY_HEALTH_GOOD -> "Good"; BatteryManager.BATTERY_HEALTH_OVERHEAT -> "Overheat"; BatteryManager.BATTERY_HEALTH_DEAD -> "Dead"; BatteryManager.BATTERY_HEALTH_COLD -> "Cold"; else -> "Unknown" }
+        val card = premiumCard(); card.addView(label("BATTERY LEVEL", 12f, cyan, true)); card.addView(label(if (percent >= 0) "$percent%" else "N/A", 42f, Color.WHITE, true)); card.addView(label("Temperature: $tempText", 15f, Color.WHITE, true)); card.addView(label("Battery health: $health", 13f, Color.LTGRAY)); body.addView(card); body.addView(button("REFRESH") { showBatteryPage() })
+    }
     private fun showMonitorPage() {
         val body = createSectionPage("SYSTEM MONITOR", "Informasi perangkat yang dapat dibaca Android.")
         val memory = ActivityManager.MemoryInfo()
