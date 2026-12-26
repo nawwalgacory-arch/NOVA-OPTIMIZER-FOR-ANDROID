@@ -483,7 +483,7 @@ class MainActivity : Activity() {
             return
         }
         val input = EditText(this).apply {
-            hint = "Developer or Support access key"
+            hint = "Developer access key"
             setSingleLine(true)
             setTextColor(Color.WHITE)
             setHintTextColor(Color.GRAY)
@@ -493,7 +493,7 @@ class MainActivity : Activity() {
             setPadding(24, 24, 24, 24)
             setBackgroundColor(bg)
             addView(label("SPECIAL ACCESS", 22f, cyan, true))
-            addView(label("Developer key opens Key Center. Support key opens Advanced Optimizer and Graphics Unlock Center.", 13f, Color.LTGRAY))
+            addView(label("Developer key opens Key Center. Support access uses a separate server-issued license key.", 13f, Color.LTGRAY))
             addView(input)
             addView(button("UNLOCK DEVELOPER SYSTEM") {
                 val enteredKey = input.text.toString().trim()
