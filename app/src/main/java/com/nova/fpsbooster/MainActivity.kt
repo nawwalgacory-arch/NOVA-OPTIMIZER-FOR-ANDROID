@@ -889,6 +889,22 @@ class MainActivity : Activity() {
                 loadGames()
             })
         }
+        val autoBoostEnabled = getSharedPreferences("nova_ui_preferences", MODE_PRIVATE)
+            .getBoolean("auto_boost", false)
+        gameList.addView(button(
+            if (autoBoostEnabled) "⚡  AUTO BOOST & LAUNCH SELECTED" else "▶  LAUNCH SELECTED GAME"
+        ) {
+            val pkg = selectedPackage
+            if (pkg == null) {
+                Toast.makeText(this, "Pilih game terlebih dahulu.", Toast.LENGTH_LONG).show()
+            } else if (autoBoostEnabled) {
+                optimizeAndLaunch()
+            } else {
+                val launchIntent = packageManager.getLaunchIntentForPackage(pkg)
+                if (launchIntent != null) startActivity(launchIntent)
+                else Toast.makeText(this, "Aplikasi ini tidak dapat dibuka.", Toast.LENGTH_LONG).show()
+            }
+        }.apply { textSize = 14f })
     }
 
     private fun optimizeAndLaunch() {
