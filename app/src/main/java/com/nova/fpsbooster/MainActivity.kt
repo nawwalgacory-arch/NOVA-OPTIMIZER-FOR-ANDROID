@@ -529,11 +529,21 @@ class MainActivity : Activity() {
             addView(input)
             addView(button("UNLOCK DEVELOPER SYSTEM") {
                 val enteredKey = input.text.toString().trim()
-                if (BuildConfig.DEV_EDITION && enteredKey == BuildConfig.DEV_ACCESS_KEY) {
-                    developerUnlocked = true
-                    showKeyCenter()
+                if (enteredKey.isBlank()) {
+                    Toast.makeText(this@MainActivity, "Masukkan Developer access key.", Toast.LENGTH_SHORT).show()
                 } else {
-                    Toast.makeText(this@MainActivity, "Developer key tidak valid.", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(this@MainActivity, "Memverifikasi Developer access ke server…", Toast.LENGTH_SHORT).show()
+                    licenseClient.verifyDeveloper(enteredKey) { valid, reason ->
+                        if (valid && BuildConfig.DEV_EDITION) {
+                            developerUnlocked = true
+                            showKeyCenter()
+                        } else {
+                            val message = if (reason == "server_not_configured") "Server belum dikonfigurasi."
+                                else if (reason == "network_error") "Tidak dapat terhubung ke server."
+                                else "Developer access key tidak valid."
+                            Toast.makeText(this@MainActivity, message, Toast.LENGTH_LONG).show()
+                        }
+                    }
                 }
             })
             addView(button("SUPPORT LICENSE LOGIN") {
