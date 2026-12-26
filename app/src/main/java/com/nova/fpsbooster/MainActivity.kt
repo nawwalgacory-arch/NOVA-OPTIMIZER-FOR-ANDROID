@@ -49,6 +49,7 @@ class MainActivity : Activity() {
     private var deviceLimit = 1
     private lateinit var licenseClient: LicenseClient
     private var licenseValidationInProgress = false
+    private var dashboardVisible = false
     private val sessionHandler = Handler(Looper.getMainLooper())
     private val sessionCheck = object : Runnable {
         override fun run() {
@@ -86,7 +87,10 @@ class MainActivity : Activity() {
         licenseValidationInProgress = true
         licenseClient.revalidate { result ->
             licenseValidationInProgress = false
-            if (result.ok && result.tier == tier) return@revalidate
+            if (result.ok && result.tier == tier) {
+                if (tier == "USER" && !dashboardVisible) showDashboard()
+                return@revalidate
+            }
             if (result.reason in setOf("expired", "revoked", "not_activated_on_device", "invalid_key")) {
                 licenseClient.clear()
                 Toast.makeText(this, "Masa akses $tier telah berakhir atau dicabut. Akses dikunci otomatis.", Toast.LENGTH_LONG).show()
@@ -116,6 +120,7 @@ class MainActivity : Activity() {
     }
 
     private fun showLicenseActivation(expectedTier: String, notice: String = "") {
+        if (expectedTier == "USER") dashboardVisible = false
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(28, 24, 28, 24)
@@ -182,6 +187,7 @@ class MainActivity : Activity() {
         }
 
     private fun showDashboard() {
+        dashboardVisible = true
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             setBackgroundColor(bg)
