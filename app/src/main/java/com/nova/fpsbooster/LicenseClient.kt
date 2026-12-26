@@ -97,6 +97,9 @@ class LicenseClient(private val context: Context) {
 
     fun activeTier(): String = prefs.getString("tier", "") ?: ""
 
+    /** True when an encrypted license key is still saved for an online recheck. */
+    fun hasSavedLicense(): Boolean = !readKey().isNullOrBlank()
+
     fun activate(licenseKey: String, callback: (Result) -> Unit) {
         request("activate-license", licenseKey, callback, saveOnSuccess = true)
     }
