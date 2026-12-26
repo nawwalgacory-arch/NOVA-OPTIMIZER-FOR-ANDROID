@@ -19,7 +19,7 @@ android {
             dimension = "edition"
             resValue("string", "app_name", "NOVA FPS BOOSTER")
             buildConfigField("Boolean", "DEV_EDITION", "false")
-            buildConfigField("String", "DEV_ACCESS_KEY", "\"\\"\\"")
+            buildConfigField("String", "DEV_ACCESS_KEY", "\"\"")
         }
         create("dev") {
             dimension = "edition"
@@ -27,7 +27,7 @@ android {
             versionNameSuffix = "-dev"
             resValue("string", "app_name", "NOVA FPS BOOSTER DEV")
             buildConfigField("Boolean", "DEV_EDITION", "true")
-            buildConfigField("String", "DEV_ACCESS_KEY", "\"\\"DEVELOPER_NOVA_BOOSTER\\"")
+            buildConfigField("String", "DEV_ACCESS_KEY", "DEVELOPER_NOVA_BOOSTER")
         }
     }
     buildFeatures { buildConfig = true }
