@@ -323,7 +323,7 @@ class MainActivity : Activity() {
 
     private fun openPrivateDnsSettings() {
         try {
-            startActivity(Intent(Settings.ACTION_PRIVATE_DNS_SETTINGS))
+            startActivity(Intent(Settings.ACTION_WIRELESS_SETTINGS))
         } catch (e: Exception) {
             try {
                 startActivity(Intent(Settings.ACTION_WIRELESS_SETTINGS))
