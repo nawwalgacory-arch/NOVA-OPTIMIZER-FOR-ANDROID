@@ -1130,7 +1130,8 @@ class MainActivity : Activity() {
                         val message = when (login.reason) {
                             "server_not_configured" -> "Konfigurasi Supabase belum dipasang."
                             "network_error" -> "Tidak dapat terhubung ke server."
-                            else -> "Login gagal. Periksa akun dan izin admin."
+                            "invalid_login" -> "Email atau password Supabase salah."
+                            else -> "Login gagal: " + login.reason
                         }
                         Toast.makeText(this, message, Toast.LENGTH_LONG).show()
                     } else {
@@ -1138,7 +1139,13 @@ class MainActivity : Activity() {
                             if (check.ok) showKeyCenterDashboard(check.data)
                             else {
                                 licenseClient.adminSignOut()
-                                Toast.makeText(this, "Akun ini belum terdaftar sebagai Developer admin.", Toast.LENGTH_LONG).show()
+                                val message = when (check.reason) {
+                                    "unauthorized" -> "Akun benar, tetapi belum terdaftar sebagai admin aktif di nova_admins."
+                                    "server_not_configured" -> "Konfigurasi server belum lengkap."
+                                    "network_error" -> "Server admin tidak dapat dijangkau."
+                                    else -> "Pemeriksaan izin admin gagal: " + check.reason
+                                }
+                                Toast.makeText(this, message, Toast.LENGTH_LONG).show()
                             }
                         }
                     }
