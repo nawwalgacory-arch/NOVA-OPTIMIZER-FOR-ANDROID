@@ -6,7 +6,6 @@ plugins {
 android {
     namespace = "com.nova.fpsbooster"
     compileSdk = 35
-
     defaultConfig {
         applicationId = "com.nova.fpsbooster"
         minSdk = 31
@@ -14,12 +13,13 @@ android {
         versionCode = 1
         versionName = "1.0"
     }
-
     flavorDimensions += "edition"
     productFlavors {
         create("user") {
             dimension = "edition"
             resValue("string", "app_name", "NOVA FPS BOOSTER")
+            buildConfigField("Boolean", "DEV_EDITION", "false")
+            buildConfigField("String", "DEV_ACCESS_KEY", "\"\"\"")
         }
         create("dev") {
             dimension = "edition"
@@ -27,9 +27,9 @@ android {
             versionNameSuffix = "-dev"
             resValue("string", "app_name", "NOVA FPS BOOSTER DEV")
             buildConfigField("Boolean", "DEV_EDITION", "true")
+            buildConfigField("String", "DEV_ACCESS_KEY", "\"\"DEVELOPER_NOVA_BOOSTER\"")
         }
     }
-
     buildFeatures { buildConfig = true }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
