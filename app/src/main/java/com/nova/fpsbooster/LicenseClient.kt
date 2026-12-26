@@ -71,19 +71,21 @@ class LicenseClient(private val context: Context) {
             .apply()
     }
 
-    private fun readKey(): String? = try {
-        val encrypted = prefs.getString(KEY_CIPHER, null) ?: return null
-        val iv = prefs.getString(KEY_IV, null) ?: return null
-        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
-        cipher.init(
-            Cipher.DECRYPT_MODE,
-            secretKey(),
-            GCMParameterSpec(128, Base64.decode(iv, Base64.NO_WRAP))
-        )
-        String(cipher.doFinal(Base64.decode(encrypted, Base64.NO_WRAP)), Charsets.UTF_8)
-    } catch (_: Exception) {
-        clear()
-        null
+    private fun readKey(): String? {
+        return try {
+            val encrypted = prefs.getString(KEY_CIPHER, null) ?: return null
+            val iv = prefs.getString(KEY_IV, null) ?: return null
+            val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+            cipher.init(
+                Cipher.DECRYPT_MODE,
+                secretKey(),
+                GCMParameterSpec(128, Base64.decode(iv, Base64.NO_WRAP))
+            )
+            String(cipher.doFinal(Base64.decode(encrypted, Base64.NO_WRAP)), Charsets.UTF_8)
+        } catch (_: Exception) {
+            clear()
+            null
+        }
     }
 
     fun clear() {
