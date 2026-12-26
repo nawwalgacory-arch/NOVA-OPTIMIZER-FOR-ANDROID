@@ -105,14 +105,12 @@ class MainActivity : Activity() {
 
         Shizuku.addRequestPermissionResultListener(shizukuPermissionListener)
         licenseClient = LicenseClient(this)
-        if (BuildConfig.DEV_EDITION) showDashboard() else showLicenseActivation("USER")
+        showDashboard()
     }
 
     override fun onResume() {
         super.onResume()
-        validateSavedLicense()
         sessionHandler.removeCallbacks(sessionCheck)
-        sessionHandler.postDelayed(sessionCheck, 60_000L)
         if (settingsPageVisible) showSettingsPage()
     }
 
@@ -147,46 +145,13 @@ class MainActivity : Activity() {
     }
 
     private fun verifyUserAccess(onValid: () -> Unit) {
-        if (BuildConfig.DEV_EDITION) {
-            onValid()
-            return
-        }
-        if (licenseClient.activeTier() != "USER") {
-            showLicenseActivation("USER")
-            return
-        }
-        licenseClient.revalidate { result ->
-            if (result.ok && result.tier == "USER") {
-                onValid()
-            } else {
-                if (result.reason in setOf("expired", "revoked", "not_activated_on_device", "invalid_key")) {
-                    licenseClient.clear()
-                    Toast.makeText(this, "Lisensi USER berakhir atau dicabut. Kamu otomatis keluar.", Toast.LENGTH_LONG).show()
-                }
-                showLicenseActivation("USER", "Lisensi tidak dapat diverifikasi. Periksa koneksi internet.")
-            }
-        }
+        // Semua edisi kini menggunakan akses terbuka tanpa License Key.
+        onValid()
     }
 
     private fun verifySupportAccess(onValid: () -> Unit) {
-        // DEV edition includes SUPPORT features without requiring a SUPPORT license.
-        if (BuildConfig.DEV_EDITION) {
-            onValid()
-            return
-        }
-        if (licenseClient.activeTier() != "SUPPORT") {
-            showSupportLockedNotice()
-            return
-        }
-        licenseClient.revalidate { result ->
-            if (result.ok && result.tier == "SUPPORT") {
-                onValid()
-            } else {
-                if (result.reason in setOf("expired", "revoked", "not_activated_on_device", "invalid_key")) licenseClient.clear()
-                Toast.makeText(this, "Akses Support tidak dapat diverifikasi. Fitur dikunci.", Toast.LENGTH_LONG).show()
-                showDashboard()
-            }
-        }
+        // GRAPHICS dan ADVANCED OPTIMIZE terbuka untuk semua pengguna.
+        onValid()
     }
 
     private fun showLicenseActivation(expectedTier: String, notice: String = "") {
@@ -558,18 +523,12 @@ class MainActivity : Activity() {
         addNavButton(nav, "▣  BATTERY") { showBatteryPage() }
         addNavButton(nav, "▥  FPS MONITOR") { showMonitorPage() }
         addNavButton(nav, "⚡  OPTIMIZE") { showOptimizerPage() }
-        if (BuildConfig.DEV_EDITION) {
-            addNavButton(nav, "▧  GRAPHICS") { showGraphicsLab() }
-            addNavButton(nav, "◆  ADVANCED OPTIMIZE") { showSupportOptimizer() }
-        } else {
-            addNavButton(nav, "🔒  GRAPHICS") { showSupportLockedNotice() }
-            addNavButton(nav, "🔒  ADVANCED OPTIMIZE") { showSupportLockedNotice() }
-        }
+        addNavButton(nav, "▧  GRAPHICS") { showGraphicsLab() }
+        addNavButton(nav, "◆  ADVANCED OPTIMIZE") { showSupportOptimizer() }
         addNavButton(nav, "⚙  SETTINGS") { showSettingsPage() }
-        if (BuildConfig.DEV_EDITION) addNavButton(nav, "◆  DEVELOPER") { showDeveloper() }
+        // Menu Developer/Key Center disembunyikan karena sistem key dihapus.
         nav.addView(View(this), LinearLayout.LayoutParams(1, 0, 1f))
-        nav.addView(label(if (BuildConfig.DEV_EDITION) "DEV EDITION" else "USER EDITION",
-            9f, cyan, true).apply { gravity = Gravity.CENTER })
+        nav.addView(label("FULL ACCESS", 9f, cyan, true).apply { gravity = Gravity.CENTER })
         root.addView(nav, LinearLayout.LayoutParams(dp(184), LinearLayout.LayoutParams.MATCH_PARENT))
 
         val main = LinearLayout(this).apply {
@@ -729,15 +688,10 @@ class MainActivity : Activity() {
         addNavButton(nav, "▣  BATTERY") { showBatteryPage() }
         addNavButton(nav, "▥  FPS MONITOR") { showMonitorPage() }
         addNavButton(nav, "⚡  OPTIMIZE") { showOptimizerPage() }
-        if (BuildConfig.DEV_EDITION) {
-            addNavButton(nav, "▧  GRAPHICS") { showGraphicsLab() }
-            addNavButton(nav, "◆  ADVANCED OPTIMIZE") { showSupportOptimizer() }
-        } else {
-            addNavButton(nav, "🔒  GRAPHICS") { showSupportLockedNotice() }
-            addNavButton(nav, "🔒  ADVANCED OPTIMIZE") { showSupportLockedNotice() }
-        }
+        addNavButton(nav, "▧  GRAPHICS") { showGraphicsLab() }
+        addNavButton(nav, "◆  ADVANCED OPTIMIZE") { showSupportOptimizer() }
         addNavButton(nav, "⚙  SETTINGS") { showSettingsPage() }
-        if (BuildConfig.DEV_EDITION) addNavButton(nav, "◆  DEVELOPER") { showDeveloper() }
+        // Menu Developer/Key Center disembunyikan karena sistem key dihapus.
         nav.addView(View(this), LinearLayout.LayoutParams(1, 0, 1f))
         root.addView(nav, LinearLayout.LayoutParams(dp(190), -1))
         val body = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(18), dp(12), dp(12), dp(12)); addView(label(title, 25f, Color.WHITE, true)); addView(label(subtitle, 12f, Color.LTGRAY)); addView(View(this@MainActivity).apply { setBackgroundColor(Color.rgb(18, 75, 116)) }, LinearLayout.LayoutParams(-1, dp(1)).apply { topMargin = dp(8); bottomMargin = dp(12) }) }
