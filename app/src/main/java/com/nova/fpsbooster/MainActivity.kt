@@ -1,8 +1,11 @@
 package com.nova.fpsbooster
 
 import android.app.Activity
+import android.app.AlertDialog
 import android.app.ActivityManager
 import android.os.BatteryManager
+import android.os.Build
+import android.os.PowerManager
 import android.content.IntentFilter
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -190,12 +193,77 @@ class MainActivity : Activity() {
             status.text = "Select a game first."
             return
         }
-        status.text = "Launching selected game. Android controls system-level CPU/GPU performance; no forced FPS changes are applied."
-        val launch = packageManager.getLaunchIntentForPackage(pkg)
-        if (launch != null) {
-            launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            startActivity(launch)
-        } else status.text = "This app cannot be launched."
+
+        val appName = packageManager.getApplicationLabel(
+            packageManager.getApplicationInfo(pkg, 0)
+        ).toString()
+        val memoryInfo = ActivityManager.MemoryInfo()
+        (getSystemService(ACTIVITY_SERVICE) as ActivityManager).getMemoryInfo(memoryInfo)
+        val availableRamMb = memoryInfo.availMem / (1024L * 1024L)
+        val totalRamMb = memoryInfo.totalMem / (1024L * 1024L)
+        val powerManager = getSystemService(POWER_SERVICE) as PowerManager
+        val powerSaveEnabled = powerManager.isPowerSaveMode
+
+        val batteryStatus = registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+        val batteryTemperature = batteryStatus?.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, -1) ?: -1
+        val batteryTemperatureText = if (batteryTemperature >= 0) {
+            String.format(Locale.ROOT, "%.1f °C", batteryTemperature / 10f)
+        } else {
+            "Tidak tersedia"
+        }
+
+        val thermalText = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            when (powerManager.currentThermalStatus) {
+                PowerManager.THERMAL_STATUS_NONE -> "Normal"
+                PowerManager.THERMAL_STATUS_LIGHT -> "Sedikit meningkat"
+                PowerManager.THERMAL_STATUS_MODERATE -> "Sedang"
+                PowerManager.THERMAL_STATUS_SEVERE -> "Panas tinggi"
+                PowerManager.THERMAL_STATUS_CRITICAL -> "Kritis"
+                PowerManager.THERMAL_STATUS_EMERGENCY -> "Darurat"
+                PowerManager.THERMAL_STATUS_SHUTDOWN -> "Perangkat menuju shutdown"
+                else -> "Tidak diketahui"
+            }
+        } else {
+            "Tidak didukung Android versi ini"
+        }
+
+        val warnings = mutableListOf<String>()
+        if (memoryInfo.lowMemory) warnings.add("RAM sistem sedang rendah.")
+        if (powerSaveEnabled) warnings.add("Mode hemat daya aktif; performa dapat dibatasi perangkat.")
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q &&
+            powerManager.currentThermalStatus >= PowerManager.THERMAL_STATUS_SEVERE) {
+            warnings.add("Suhu perangkat tinggi. Pertimbangkan mendinginkan perangkat sebelum bermain.")
+        }
+
+        val message = buildString {
+            append("Game: $appName\n")
+            append("RAM tersedia: $availableRamMb MB dari $totalRamMb MB\n")
+            append("Suhu baterai: $batteryTemperatureText\n")
+            append("Status termal Android: $thermalText\n")
+            append("Hemat daya: ")
+            append(if (powerSaveEnabled) "Aktif" else "Tidak aktif")
+            if (warnings.isNotEmpty()) {
+                append("\n\nPERHATIAN\n")
+                warnings.forEach { append("• $it\n") }
+            }
+            append("\nNOVA telah memeriksa kondisi sistem. Android tetap mengatur CPU/GPU; aplikasi ini tidak memaksa FPS, clock, atau menghentikan aplikasi lain.")
+        }
+
+        AlertDialog.Builder(this)
+            .setTitle("NOVA SMART SYSTEM CHECK")
+            .setMessage(message)
+            .setPositiveButton("LANJUT BUKA GAME") { _, _ ->
+                val launch = packageManager.getLaunchIntentForPackage(pkg)
+                if (launch != null) {
+                    launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    status.text = "System check selesai. Membuka $appName."
+                    startActivity(launch)
+                } else {
+                    status.text = "Game ini tidak dapat dibuka."
+                }
+            }
+            .setNegativeButton("BATAL", null)
+            .show()
     }
 
     private fun showDeveloper() {
