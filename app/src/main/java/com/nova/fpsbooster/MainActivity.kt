@@ -364,7 +364,7 @@ class MainActivity : Activity() {
             val current = fpsSamples.lastOrNull()?.let { "$it FPS" } ?: "N/A FPS"
             canvas.drawText(current, badge.centerX(), badge.centerY() + dp(6).toFloat(), valuePaint)
 
-            val labels = intArrayOf(150, 120, 100, 90, 80, 50, 20, 10, 1)
+            val labels = intArrayOf(150, 120, 100, 50, 10, 1)
             val left = dp(42).toFloat()
             val right = width - dp(16).toFloat()
             val top = dp(58).toFloat()
@@ -387,7 +387,7 @@ class MainActivity : Activity() {
                 }
                 canvas.drawPath(path, linePaint)
             } else {
-                canvas.drawText("Menunggu data FPS game yang valid",
+                canvas.drawText("FPS aktual menunggu sumber data game",
                     (left + right) / 2f, (top + bottom) / 2f, hintPaint)
             }
         }
@@ -444,7 +444,6 @@ class MainActivity : Activity() {
         nav.addView(label("NOVA\nFPS BOOSTER", 16f, Color.WHITE, true))
         addNavButton(nav, "OVERVIEW") { showDashboard() }
         addNavButton(nav, "GAME LIBRARY") { showGameLibrary() }
-        addNavButton(nav, "OPTIMIZER") { showOptimizerPage() }
         addNavButton(nav, "MONITOR") { showMonitorPage() }
         if (BuildConfig.DEV_EDITION) {
             addNavButton(nav, "KEY CENTER") { showDeveloper() }
@@ -471,8 +470,25 @@ class MainActivity : Activity() {
             }
         }
         quickBoostCard.addView(label("QUICK BOOST CENTER", 16f, cyan, true))
-        quickBoostCard.addView(label("GAME: $selectedGameName", 13f, Color.WHITE, true))
-        quickBoostCard.addView(button("PILIH GAME") { showGameLibrary() })
+        quickBoostCard.addView(label("GAME TERPILIH", 11f, cyan, true))
+        quickBoostCard.addView(label(selectedGameName, 15f, Color.WHITE, true))
+        val screenRefreshRate = try { windowManager.defaultDisplay.refreshRate.toInt().coerceAtLeast(1) } catch (_: Exception) { 0 }
+        quickBoostCard.addView(label(
+            if (screenRefreshRate > 0) "BATAS REFRESH LAYAR • ${screenRefreshRate} Hz (potensi tampilan, bukan FPS game aktual)"
+            else "Refresh rate layar tidak tersedia",
+            11f, Color.LTGRAY
+        ))
+        quickBoostCard.addView(button("PILIH / GANTI GAME") { showGameLibrary() })
+        quickBoostCard.addView(button("BOOST & OPEN GAME") { optimizeAndLaunch() }.apply {
+            background = GradientDrawable().apply {
+                cornerRadius = dp(14).toFloat()
+                setColor(cyan)
+                setStroke(dp(1), Color.WHITE)
+            }
+            setTextColor(Color.rgb(3, 15, 24))
+            textSize = 15f
+            minHeight = dp(52)
+        })
         content.addView(quickBoostCard, LinearLayout.LayoutParams(-1, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
             bottomMargin = dp(10)
         })
@@ -536,22 +552,6 @@ class MainActivity : Activity() {
             11f, Color.LTGRAY
         ))
         content.addView(button("REFRESH SYSTEM METRICS") { verifyUserAccess { showDashboard() } })
-        content.addView(label("DNS TUNER • NO VPN", 17f, cyan, true))
-        content.addView(label(
-            "Uji Cloudflare, Google, dan Quad9 secara otomatis. NOVA merekomendasikan resolver dengan respons DoH tercepat; penerapan Private DNS tetap perlu konfirmasi di Android.",
-            11f, Color.LTGRAY
-        ))
-        content.addView(button("BOOST") { optimizeAndLaunch() }.apply {
-            background = GradientDrawable().apply {
-                cornerRadius = 16f
-                setColor(cyan)
-                setStroke(dp(1), Color.WHITE)
-            }
-            setTextColor(Color.rgb(3, 15, 24))
-            textSize = 15f
-            minHeight = dp(52)
-        })
-        content.addView(button("TEST ALL DNS PROVIDERS") { verifyUserAccess { runDnsAutoSelection() } })
         content.addView(label("GAME LIBRARY", 17f, Color.WHITE, true))
         content.addView(button("OPEN GAME LIBRARY") { showGameLibrary() })
         val dashboardScroll = ScrollView(this).apply {
@@ -579,7 +579,6 @@ class MainActivity : Activity() {
         nav.addView(label("NOVA\nFPS BOOSTER", 15f, Color.WHITE, true))
         addNavButton(nav, "OVERVIEW") { showDashboard() }
         addNavButton(nav, "GAME LIBRARY") { showGameLibrary() }
-        addNavButton(nav, "OPTIMIZER") { showOptimizerPage() }
         addNavButton(nav, "MONITOR") { showMonitorPage() }
         if (BuildConfig.DEV_EDITION) addNavButton(nav, "KEY CENTER") { showDeveloper() }
         root.addView(nav, LinearLayout.LayoutParams(dp(190), -1))
