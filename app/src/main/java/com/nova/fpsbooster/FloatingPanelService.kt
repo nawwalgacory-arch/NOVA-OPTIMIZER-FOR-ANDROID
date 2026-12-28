@@ -724,6 +724,7 @@ class FloatingPanelService : Service() {
             bubbleSizeRow.addView(bubbleSizeSeek, LinearLayout.LayoutParams(0, dp(30), 1f))
             bubbleSizeRow.addView(bubbleSizeLabel, LinearLayout.LayoutParams(dp(42), -2))
             addView(bubbleSizeRow)
+            applyOpacity(opacity)
 
         }
 
