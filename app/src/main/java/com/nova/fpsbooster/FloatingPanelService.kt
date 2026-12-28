@@ -345,7 +345,7 @@ class FloatingPanelService : Service() {
             addView(ScrollView(this@FloatingPanelService).apply {
                 isFillViewport = false
                 isVerticalScrollBarEnabled = false
-                addView(commandGrid, ScrollView.LayoutParams(-1, -2))
+                addView(commandGrid, android.widget.FrameLayout.LayoutParams(-1, -2))
             }, LinearLayout.LayoutParams(-1, dp(150)))
 
             val boostPrefs = getSharedPreferences("nova_floating_panel", MODE_PRIVATE)
@@ -659,7 +659,7 @@ class FloatingPanelService : Service() {
                 setTextColor(Color.LTGRAY)
             })
             val opacityLabel = TextView(this@FloatingPanelService).apply {
-                text = "80%"
+                text = "${opacity}%"
                 textSize = 11f
                 setTextColor(Color.WHITE)
                 gravity = Gravity.CENTER
