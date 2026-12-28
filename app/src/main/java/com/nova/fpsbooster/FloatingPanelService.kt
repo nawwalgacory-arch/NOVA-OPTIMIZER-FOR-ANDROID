@@ -13,6 +13,7 @@ import android.widget.GridLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.SeekBar
+import android.widget.ScrollView
 import android.widget.TextView
 import java.io.RandomAccessFile
 import java.util.concurrent.TimeUnit
