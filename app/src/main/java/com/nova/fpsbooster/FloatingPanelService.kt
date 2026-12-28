@@ -1920,38 +1920,50 @@ class FloatingPanelService : Service() {
     // Device/game layer names vary, so unsupported layers intentionally return N/A.
     private fun readGameFps(packageName: String): Int? {
         val layerOutput = runShizukuCommand("dumpsys SurfaceFlinger --list") ?: return null
+        // Check every matching layer: the first package match is not always the layer
+        // that actually presents the game's frames (some devices expose helper layers first).
         val layers = layerOutput.lineSequence()
             .map { it.trim() }
             .filter { it.isNotEmpty() && it.contains(packageName, ignoreCase = true) }
-            .take(8)
+            .distinct()
+            .sortedByDescending { layer ->
+                when {
+                    layer.contains("SurfaceView", ignoreCase = true) -> 3
+                    layer.contains("BLAST", ignoreCase = true) -> 2
+                    layer.contains("Activity", ignoreCase = true) -> 1
+                    else -> 0
+                }
+            }
+            .take(12)
             .toList()
         if (layers.isEmpty()) return null
 
+        var bestFps: Int? = null
+        var newestValidFrameNs = 0L
         for (layer in layers) {
             val quotedLayer = layer.replace("'", "'\\''")
             val output = runShizukuCommand("dumpsys SurfaceFlinger --latency '$quotedLayer'") ?: continue
-            // The first output line is the display refresh period (one column), not a frame.
-            // Accept only complete SurfaceFlinger frame rows: desired, actual, ready timestamps.
+            // The first output line is the display refresh period, not a frame.
             val timestamps = output.lineSequence().mapNotNull { line ->
                 val values = line.trim().split(Regex("\\s+")).mapNotNull { it.toLongOrNull() }
                 if (values.size < 3) null else values[1].takeIf { it > 0L }
             }.distinct().sorted().takeLast(90)
             if (timestamps.size < 2) continue
 
-            // SurfaceFlinger timestamps use the monotonic clock. Reject stale frame history
-            // so a paused/background game cannot keep showing its last measured FPS.
             val newestFrameNs = timestamps.last()
             val frameAgeNs = System.nanoTime() - newestFrameNs
             if (frameAgeNs < 0L || frameAgeNs > TimeUnit.SECONDS.toNanos(3)) continue
 
-            // Use a bounded recent window; old ring-buffer entries distort the live rate.
             val recent = timestamps.takeLast(60)
             val elapsedNs = recent.last() - recent.first()
             if (elapsedNs <= 0L) continue
             val fps = (((recent.size - 1) * 1_000_000_000.0) / elapsedNs).toInt()
-            if (fps in 1..240) return fps
+            if (fps in 1..240 && newestFrameNs > newestValidFrameNs) {
+                bestFps = fps
+                newestValidFrameNs = newestFrameNs
+            }
         }
-        return null
+        return bestFps
     }
 
     private fun runShizukuCommand(command: String): String? {
