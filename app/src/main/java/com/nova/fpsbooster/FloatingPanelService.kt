@@ -2009,16 +2009,20 @@ class FloatingPanelService : Service() {
 
     private fun readCpuUsage(): Int? = try {
         RandomAccessFile("/proc/stat", "r").use { file ->
-            val values = file.readLine().trim().split(Regex("\\s+")).drop(1).map { it.toLong() }
+            val values = file.readLine().trim().split(Regex("\\s+")).drop(1).mapNotNull { it.toLongOrNull() }
+            // Linux guest/guest_nice are already included in user/nice; exclude them
+            // to avoid double-counting CPU time on Android kernels that expose them.
             if (values.size < 4) return null
-            val idle = values[3] + values.getOrElse(4) { 0L }
-            val total = values.sum()
+            val counters = values.take(8)
+            val idle = counters[3] + counters.getOrElse(4) { 0L }
+            val total = counters.sum()
             val old = previousCpu
             previousCpu = longArrayOf(total, idle)
             if (old == null) null else {
                 val totalDelta = total - old[0]
                 val idleDelta = idle - old[1]
-                if (totalDelta <= 0L) null else (((totalDelta - idleDelta) * 100L) / totalDelta).toInt().coerceIn(0, 100)
+                if (totalDelta <= 0L || idleDelta < 0L || idleDelta > totalDelta) null
+                else (((totalDelta - idleDelta) * 100L) / totalDelta).toInt().coerceIn(0, 100)
             }
         }
     } catch (_: Exception) { null }
