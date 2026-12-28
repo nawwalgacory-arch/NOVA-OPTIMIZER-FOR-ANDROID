@@ -247,13 +247,22 @@ class FloatingPanelService : Service() {
                 val prefs = getSharedPreferences("nova_floating_panel", MODE_PRIVATE)
                 val form = LinearLayout(this@FloatingPanelService).apply {
                     orientation = LinearLayout.VERTICAL
-                    setPadding(dp(18), dp(8), dp(18), 0)
+                    setPadding(dp(16), dp(12), dp(16), dp(8))
+                    background = GradientDrawable().apply {
+                        setColor(Color.rgb(5, 17, 29))
+                        cornerRadius = dp(14).toFloat()
+                        setStroke(dp(1), Color.rgb(0, 125, 175))
+                    }
                 }
-                form.addView(TextView(this@FloatingPanelService).apply {
-                    text = "AREA"
-                    textSize = 11f
-                    setTextColor(Color.LTGRAY)
-                })
+                fun sectionLabel(value: String) = TextView(this@FloatingPanelService).apply {
+                    text = value
+                    textSize = 10f
+                    typeface = Typeface.DEFAULT_BOLD
+                    letterSpacing = 0.12f
+                    setTextColor(Color.rgb(0, 195, 225))
+                    setPadding(dp(2), dp(8), dp(2), dp(5))
+                }
+                form.addView(sectionLabel("AREA SENSITIVITY"))
                 val areaRow = LinearLayout(this@FloatingPanelService).apply {
                     orientation = LinearLayout.HORIZONTAL
                     gravity = Gravity.CENTER
@@ -264,9 +273,9 @@ class FloatingPanelService : Service() {
                     areaButtons.forEach { (area, button) ->
                         button.setTextColor(Color.WHITE)
                         button.background = GradientDrawable().apply {
-                            setColor(if (area == selected) Color.rgb(0, 105, 190) else Color.rgb(10, 31, 52))
-                            cornerRadius = dp(6).toFloat()
-                            setStroke(dp(1), Color.rgb(0, 150, 205))
+                            setColor(if (area == selected) Color.rgb(0, 125, 180) else Color.rgb(12, 35, 52))
+                            cornerRadius = dp(8).toFloat()
+                            setStroke(dp(1), if (area == selected) Color.rgb(0, 220, 240) else Color.rgb(35, 82, 105))
                         }
                     }
                 }
@@ -275,48 +284,97 @@ class FloatingPanelService : Service() {
                         text = area
                         textSize = 9f
                         isAllCaps = false
-                        setPadding(dp(2), 0, dp(2), 0)
+                        setPadding(dp(1), 0, dp(1), 0)
                         setOnClickListener {
                             prefs.edit().putString("sensitivity_area", area).apply()
                             renderArea()
                         }
                     }
                     areaButtons[area] = button
-                    areaRow.addView(button, LinearLayout.LayoutParams(0, dp(36), 1f).apply {
+                    areaRow.addView(button, LinearLayout.LayoutParams(0, dp(38), 1f).apply {
                         leftMargin = dp(2); rightMargin = dp(2)
                     })
                 }
                 form.addView(areaRow)
                 fun sensitivityAxis(axis: String, key: String) {
-                    val label = TextView(this@FloatingPanelService).apply {
-                        setTextColor(Color.WHITE); textSize = 12f
+                    val card = LinearLayout(this@FloatingPanelService).apply {
+                        orientation = LinearLayout.VERTICAL
+                        setPadding(dp(12), dp(9), dp(12), dp(8))
+                        background = GradientDrawable().apply {
+                            setColor(Color.rgb(10, 30, 46))
+                            cornerRadius = dp(10).toFloat()
+                            setStroke(dp(1), Color.rgb(24, 75, 100))
+                        }
                     }
+                    val header = LinearLayout(this@FloatingPanelService).apply {
+                        orientation = LinearLayout.HORIZONTAL
+                        gravity = Gravity.CENTER_VERTICAL
+                    }
+                    val label = TextView(this@FloatingPanelService).apply {
+                        text = axis
+                        textSize = 12f
+                        typeface = Typeface.DEFAULT_BOLD
+                        setTextColor(Color.WHITE)
+                    }
+                    val value = TextView(this@FloatingPanelService).apply {
+                        textSize = 14f
+                        typeface = Typeface.DEFAULT_BOLD
+                        setTextColor(Color.rgb(0, 210, 235))
+                    }
+                    header.addView(label, LinearLayout.LayoutParams(0, -2, 1f))
+                    header.addView(value)
+                    card.addView(header)
                     val seek = SeekBar(this@FloatingPanelService).apply {
-                        max = 200; progress = prefs.getInt(key, 100).coerceIn(0, 200)
+                        max = 200
+                        progress = prefs.getInt(key, 100).coerceIn(0, 200)
+                        progressTintList = android.content.res.ColorStateList.valueOf(Color.rgb(0, 195, 225))
+                        thumbTintList = android.content.res.ColorStateList.valueOf(Color.WHITE)
                         setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
-                            override fun onProgressChanged(s: SeekBar?, value: Int, fromUser: Boolean) {
-                                label.text = "$axis  $value"
-                                if (fromUser) prefs.edit().putInt(key, value).apply()
+                            override fun onProgressChanged(s: SeekBar?, amount: Int, fromUser: Boolean) {
+                                value.text = amount.toString()
+                                if (fromUser) prefs.edit().putInt(key, amount).apply()
                             }
                             override fun onStartTrackingTouch(s: SeekBar?) {}
                             override fun onStopTrackingTouch(s: SeekBar?) {}
                         })
                     }
-                    label.text = "$axis  ${seek.progress}"
-                    form.addView(label); form.addView(seek)
+                    value.text = seek.progress.toString()
+                    card.addView(seek)
+                    val range = LinearLayout(this@FloatingPanelService).apply {
+                        orientation = LinearLayout.HORIZONTAL
+                    }
+                    range.addView(TextView(this@FloatingPanelService).apply {
+                        text = "0"
+                        textSize = 9f
+                        setTextColor(Color.LTGRAY)
+                    }, LinearLayout.LayoutParams(0, -2, 1f))
+                    range.addView(TextView(this@FloatingPanelService).apply {
+                        text = "200"
+                        textSize = 9f
+                        setTextColor(Color.LTGRAY)
+                    })
+                    card.addView(range)
+                    form.addView(card, LinearLayout.LayoutParams(-1, -2).apply {
+                        topMargin = dp(8)
+                    })
                 }
                 renderArea()
+                form.addView(sectionLabel("SENSITIVITY CONTROL"))
                 sensitivityAxis("SENSITIVITY X", "sensitivity_x")
                 sensitivityAxis("SENSITIVITY Y", "sensitivity_y")
                 form.addView(TextView(this@FloatingPanelService).apply {
-                    text = "Pengaturan ini menyimpan profil NOVA. Tidak mengubah sensitivitas internal game."
+                    text = "Nilai ini menyimpan profil sensitivitas NOVA. Efek langsung di dalam game bergantung pada dukungan game dan tidak mengubah pengaturan internalnya."
                     textSize = 10f
                     setTextColor(Color.LTGRAY)
+                    setPadding(dp(2), dp(10), dp(2), dp(2))
                 })
-                overlayDialog(android.app.AlertDialog.Builder(this@FloatingPanelService)
+                val dialog = android.app.AlertDialog.Builder(this@FloatingPanelService)
                     .setTitle("SENSITIVITY SETTINGS")
                     .setView(form)
-                    .setPositiveButton("DONE", null).create())
+                    .setPositiveButton("SAVE", null)
+                    .setNegativeButton("CLOSE", null)
+                    .create()
+                overlayDialog(dialog)
             }
             fun showCrosshairDialog() {
                 val prefs = getSharedPreferences("nova_floating_panel", MODE_PRIVATE)
