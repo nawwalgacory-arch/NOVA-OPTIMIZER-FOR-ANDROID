@@ -91,6 +91,16 @@ class MainActivity : Activity() {
             if (settingsPageVisible) showSettingsPage()
         }
     }
+    private val shizukuBinderReceivedListener = Shizuku.OnBinderReceivedListener {
+        runOnUiThread {
+            if (!isFinishing && settingsPageVisible) showSettingsPage()
+        }
+    }
+    private val shizukuBinderDeadListener = Shizuku.OnBinderDeadListener {
+        runOnUiThread {
+            if (!isFinishing && settingsPageVisible) showSettingsPage()
+        }
+    }
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         window.statusBarColor = bg
@@ -113,6 +123,8 @@ class MainActivity : Activity() {
         window.decorView.requestApplyInsets()
 
         Shizuku.addRequestPermissionResultListener(shizukuPermissionListener)
+        Shizuku.addBinderReceivedListenerSticky(shizukuBinderReceivedListener)
+        Shizuku.addBinderDeadListener(shizukuBinderDeadListener)
         if (intent?.getBooleanExtra(EXTRA_OPEN_CLEANER, false) == true) showCleanerPage() else showDashboard()
     }
 
@@ -123,6 +135,13 @@ class MainActivity : Activity() {
 
     override fun onPause() {
         super.onPause()
+    }
+
+    override fun onDestroy() {
+        Shizuku.removeRequestPermissionResultListener(shizukuPermissionListener)
+        Shizuku.removeBinderReceivedListener(shizukuBinderReceivedListener)
+        Shizuku.removeBinderDeadListener(shizukuBinderDeadListener)
+        super.onDestroy()
     }
 
     private fun verifyUserAccess(onValid: () -> Unit) {
