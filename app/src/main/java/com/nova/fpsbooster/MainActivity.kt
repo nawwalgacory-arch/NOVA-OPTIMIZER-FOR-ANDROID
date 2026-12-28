@@ -440,30 +440,46 @@ class MainActivity : Activity() {
 
     private fun readGameFpsForDashboard(packageName: String): Int? {
         if (!shizukuIsOn()) return null
+        // Inspect multiple matching layers. On some Android builds the first package
+        // match is only a container/helper layer and does not contain presented frames.
         val layers = readDashboardShell("dumpsys SurfaceFlinger --list")?.lineSequence()
             ?.map { it.trim() }
             ?.filter { it.isNotEmpty() && it.contains(packageName, ignoreCase = true) }
-            ?.take(6)?.toList() ?: return null
+            ?.distinct()
+            ?.sortedByDescending { layer ->
+                when {
+                    layer.contains("SurfaceView", ignoreCase = true) -> 3
+                    layer.contains("BLAST", ignoreCase = true) -> 2
+                    layer.contains("Activity", ignoreCase = true) -> 1
+                    else -> 0
+                }
+            }
+            ?.take(12)?.toList() ?: return null
+
+        var bestFps: Int? = null
+        var newestValidFrameNs = 0L
         for (layer in layers) {
             val safeLayer = layer.replace("'", "'\\''")
             val output = readDashboardShell("dumpsys SurfaceFlinger --latency '$safeLayer'") ?: continue
-            // Skip the display-period header and malformed rows; only full frame rows count.
             val times = output.lineSequence().mapNotNull { line ->
                 val values = line.trim().split(Regex("\\s+")).mapNotNull { it.toLongOrNull() }
                 if (values.size < 3) null else values[1].takeIf { it > 0L }
-            }.distinct().sorted().takeLast(60)
-            if (times.size >= 2) {
-                // Do not present an old buffer as a live reading after rendering stops.
-                val ageNs = System.nanoTime() - times.last()
-                if (ageNs < 0L || ageNs > java.util.concurrent.TimeUnit.SECONDS.toNanos(3)) continue
-                val elapsed = times.last() - times.first()
-                if (elapsed > 0L) {
-                    val fps = (((times.size - 1) * 1_000_000_000.0) / elapsed).toInt()
-                    if (fps in 1..240) return fps
-                }
+            }.distinct().sorted().takeLast(90)
+            if (times.size < 2) continue
+
+            val newestFrameNs = times.last()
+            val ageNs = System.nanoTime() - newestFrameNs
+            if (ageNs < 0L || ageNs > java.util.concurrent.TimeUnit.SECONDS.toNanos(3)) continue
+            val recent = times.takeLast(60)
+            val elapsed = recent.last() - recent.first()
+            if (elapsed <= 0L) continue
+            val fps = (((recent.size - 1) * 1_000_000_000.0) / elapsed).toInt()
+            if (fps in 1..240 && newestFrameNs > newestValidFrameNs) {
+                bestFps = fps
+                newestValidFrameNs = newestFrameNs
             }
         }
-        return null
+        return bestFps
     }
 
     private fun label(text: String, size: Float, color: Int = Color.WHITE, bold: Boolean = false): TextView =
