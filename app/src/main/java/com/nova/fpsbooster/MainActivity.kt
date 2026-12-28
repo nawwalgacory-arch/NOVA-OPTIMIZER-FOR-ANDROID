@@ -53,15 +53,8 @@ class MainActivity : Activity() {
     private val cyan = Color.rgb(0, 213, 245)
     private var selectedPackage: String? = null
     private var gameSearchQuery = ""
-    private var developerUnlocked = false
     private lateinit var status: TextView
     private lateinit var gameList: LinearLayout
-    private val random = SecureRandom()
-    private var selectedDuration = "7 DAYS"
-    private var selectedLicenseTier = "USER"
-    private var deviceLimit = 1
-    private lateinit var licenseClient: LicenseClient
-    private var licenseValidationInProgress = false
     private var dashboardVisible = false
     private var settingsPageVisible = false
     private var homeCpuGauge: CircularGaugeView? = null
@@ -98,14 +91,6 @@ class MainActivity : Activity() {
             if (settingsPageVisible) showSettingsPage()
         }
     }
-    private val sessionHandler = Handler(Looper.getMainLooper())
-    private val sessionCheck = object : Runnable {
-        override fun run() {
-            validateSavedLicense()
-            sessionHandler.postDelayed(this, 60_000L)
-        }
-    }
-
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         window.statusBarColor = bg
@@ -128,13 +113,11 @@ class MainActivity : Activity() {
         window.decorView.requestApplyInsets()
 
         Shizuku.addRequestPermissionResultListener(shizukuPermissionListener)
-        licenseClient = LicenseClient(this)
         if (intent?.getBooleanExtra(EXTRA_OPEN_CLEANER, false) == true) showCleanerPage() else showDashboard()
     }
 
     override fun onResume() {
         super.onResume()
-        sessionHandler.removeCallbacks(sessionCheck)
         if (settingsPageVisible) showSettingsPage()
     }
 
@@ -143,19 +126,8 @@ class MainActivity : Activity() {
         super.onPause()
     }
 
-    private fun validateSavedLicense() {
-        // Universal APK: no USER/SUPPORT license validation or recurring access lock.
-        // Keep the method for compatibility with older session callbacks.
-        return
-    }
-
     private fun verifyUserAccess(onValid: () -> Unit) {
         // Semua edisi kini menggunakan akses terbuka tanpa License Key.
-        onValid()
-    }
-
-    private fun verifySupportAccess(onValid: () -> Unit) {
-        // ADVANCED OPTIMIZE terbuka untuk semua pengguna.
         onValid()
     }
 
