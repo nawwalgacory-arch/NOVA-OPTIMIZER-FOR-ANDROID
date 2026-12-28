@@ -505,33 +505,6 @@ class MainActivity : Activity() {
         finally { try { remote.javaClass.getMethod("destroy").invoke(remote) } catch (_: Exception) { } }
     }
 
-    private fun readGpuUsagePercent(): Int? {
-        val command = "if [ -r /sys/class/kgsl/kgsl-3d0/gpubusy ]; then cat /sys/class/kgsl/kgsl-3d0/gpubusy; else for d in /sys/class/devfreq/*gpu* /sys/class/devfreq/*mali*; do if [ -r \"\$d/busy_time\" ] && [ -r \"\$d/total_time\" ]; then cat \"\$d/busy_time\"; cat \"\$d/total_time\"; break; fi; done; fi"
-        fun counters(): LongArray? {
-            val output = readDashboardShell(command) ?: run {
-                // Fallback: some Android vendors expose GPU counters readable by the app UID.
-                val paths = listOf("/sys/class/kgsl/kgsl-3d0/gpubusy")
-                for (path in paths) {
-                    try {
-                        val values = java.io.File(path).readText().trim().split(Regex("\\s+")).mapNotNull { it.toLongOrNull() }
-                        if (values.size >= 2) return longArrayOf(values[values.size - 2], values.last())
-                    } catch (_: Exception) { }
-                }
-                return null
-            }
-            val values = Regex("\\d+").findAll(output).mapNotNull { it.value.toLongOrNull() }.toList()
-            return if (values.size >= 2) longArrayOf(values[values.size - 2], values[values.size - 1]) else null
-        }
-        val first = counters() ?: return null
-        return try {
-            Thread.sleep(300L)
-            val second = counters() ?: return null
-            val busy = second[0] - first[0]
-            val total = second[1] - first[1]
-            if (busy < 0L || total <= 0L) null else ((busy * 100L) / total).toInt().coerceIn(0, 100)
-        } catch (_: Exception) { null }
-    }
-
     private fun readGameFpsForDashboard(packageName: String): Int? {
         if (!shizukuIsOn()) return null
         val layers = readDashboardShell("dumpsys SurfaceFlinger --list")?.lineSequence()
@@ -817,15 +790,6 @@ class MainActivity : Activity() {
         nav.addView(label("N", 38f, cyan, true).apply { gravity = Gravity.CENTER })
         nav.addView(label("NOVA\\nFPS BOOSTER", 13f, Color.WHITE, true).apply { gravity = Gravity.CENTER; textAlignment = View.TEXT_ALIGNMENT_CENTER })
         val navItems = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        addNavButton(navItems, "🏠  HOME") { showDashboard() }
-        addNavButton(navItems, "🎮  MY GAMES") { showGameLibrary() }
-        addNavButton(navItems, "🔋  BATTERY") { showBatteryPage() }
-        addNavButton(navItems, "📊  FPS MONITOR") { showMonitorPage() }
-        addNavButton(navItems, "⚡  OPTIMIZE") { showOptimizerPage() }
-        addNavButton(navItems, "🎨  GRAPHICS") { showGraphicsLab() }
-        addNavButton(navItems, "🚀  ADVANCED OPTIMIZE") { showSupportOptimizer() }
-        addNavButton(navItems, "🧹  NOVA CLEANER") { showCleanerPage() }
-        addNavButton(navItems, "⚙️  SETTINGS") { showSettingsPage() }
         val navScroll = ScrollView(this).apply { overScrollMode = View.OVER_SCROLL_IF_CONTENT_SCROLLS; addView(navItems) }
         nav.addView(navScroll, LinearLayout.LayoutParams(-1, 0, 1f))
         root.addView(nav, LinearLayout.LayoutParams(dp(190), -1))
@@ -1122,9 +1086,7 @@ class MainActivity : Activity() {
         } else "Tidak didukung Android versi ini"
 
         val cpuNow = readCpuUsagePercent()
-        val gpuNow = readGpuUsagePercent()
         body.addView(label("CPU  •  ${cpuNow?.let { "$it%" } ?: "N/A"}", 15f, Color.WHITE, true))
-        body.addView(label("GPU  •  ${gpuNow?.let { "$it%" } ?: "N/A"}", 15f, Color.WHITE, true))
         body.addView(label("RAM terpakai  •  ${usedRamPercent}% (${totalRamMb - availableRamMb} MB)", 15f, cyan, true))
         body.addView(label("RAM tersedia  •  $availableRamMb / $totalRamMb MB", 15f, cyan, true))
         body.addView(label("Baterai  •  ${batteryPercent?.let { "$it%" } ?: "Tidak tersedia"}", 15f, cyan, true))
@@ -1455,7 +1417,7 @@ class MainActivity : Activity() {
     private fun showSupportLockedNotice() {
         android.app.AlertDialog.Builder(this)
             .setTitle("Fitur Terkunci")
-            .setMessage("GRAPHICS dan ADVANCED OPTIMIZE tersedia untuk edisi SUPPORT dan DEV. Aktifkan akses SUPPORT untuk membuka kedua fitur ini.")
+            .setMessage("ADVANCED OPTIMIZE tersedia untuk semua pengguna.")
             .setPositiveButton("MENGERTI", null)
             .show()
     }
