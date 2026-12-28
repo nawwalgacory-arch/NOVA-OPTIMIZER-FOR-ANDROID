@@ -391,8 +391,9 @@ class MainActivity : Activity() {
 
     private fun readCpuCounters(): LongArray? = try {
         RandomAccessFile("/proc/stat", "r").use { file ->
-            val values = file.readLine().trim().split(Regex("\\s+")).drop(1).mapNotNull { it.toLongOrNull() }
-            if (values.size < 4) null else {
+            val rawValues = file.readLine().trim().split(Regex("\\s+")).drop(1)
+            if (rawValues.size < 4 || rawValues.any { it.toLongOrNull() == null }) null else {
+                val values = rawValues.map { it.toLong() }
                 // guest and guest_nice are already included in user and nice.
                 val counters = values.take(8)
                 longArrayOf(counters.sum(), counters[3] + counters.getOrElse(4) { 0L })
