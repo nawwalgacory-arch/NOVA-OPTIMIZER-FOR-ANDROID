@@ -1985,6 +1985,14 @@ class FloatingPanelService : Service() {
             return null
         } ?: return null
 
+        val commandFinished = AtomicBoolean(false)
+        val watchdog = Thread {
+            try { Thread.sleep(10_000L) } catch (_: InterruptedException) { return@Thread }
+            if (commandFinished.compareAndSet(false, true)) {
+                try { remote.javaClass.getMethod("destroy").invoke(remote) } catch (_: Exception) { }
+            }
+        }.apply { isDaemon = true; name = "NOVA-Shizuku-watchdog" }
+        watchdog.start()
         return try {
             val input = remote.javaClass.getMethod("getInputStream").invoke(remote) as java.io.InputStream
             val output = input.bufferedReader().use { it.readText() }
@@ -1993,6 +2001,8 @@ class FloatingPanelService : Service() {
         } catch (_: Exception) {
             null
         } finally {
+            commandFinished.set(true)
+            watchdog.interrupt()
             try { remote.javaClass.getMethod("destroy").invoke(remote) } catch (_: Exception) { }
         }
     }
