@@ -907,8 +907,8 @@ class FloatingPanelService : Service() {
                     cleanerCandidates.clear()
                     deleteSelectedButton.visibility = View.GONE
                     Thread {
-                        val emptyOutput = runShizukuCommand("for d in /sdcard/Download /sdcard/Documents /sdcard/DCIM /sdcard/Pictures /sdcard/Movies /sdcard/Music; do [ -d \\$d ] && find \\$d -type d -empty -print 2>/dev/null; done | head -60")
-                        val tempOutput = runShizukuCommand("for d in /sdcard/Download /sdcard/Documents /sdcard/DCIM /sdcard/Pictures /sdcard/Movies /sdcard/Music; do [ -d \\$d ] && find \\$d -type f \\\\( -iname '*.tmp' -o -iname '*.temp' -o -iname '*.bak' -o -iname '*.old' -o -iname '*.log' \\\\) -exec du -k {} + 2>/dev/null; done | head -60")
+                        val emptyOutput = runShizukuCommand("for d in /sdcard/Download /sdcard/Documents /sdcard/DCIM /sdcard/Pictures /sdcard/Movies /sdcard/Music; do [ -d \$d ] && find \$d -type d -empty -print 2>/dev/null; done | head -60")
+                        val tempOutput = runShizukuCommand("for d in /sdcard/Download /sdcard/Documents /sdcard/DCIM /sdcard/Pictures /sdcard/Movies /sdcard/Music; do [ -d \$d ] && find \$d -type f \\\\( -iname '*.tmp' -o -iname '*.temp' -o -iname '*.bak' -o -iname '*.old' -o -iname '*.log' \\\\) -exec du -k {} + 2>/dev/null; done | head -60")
                         val apkOutput = runShizukuCommand("find /sdcard/Download -type f -iname '*.apk' -exec du -k {} + 2>/dev/null | head -30")
                         val found = mutableListOf<CleanerCandidate>()
                         emptyOutput.orEmpty().lineSequence().map { it.trim() }
