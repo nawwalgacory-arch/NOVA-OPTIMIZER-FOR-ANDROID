@@ -65,7 +65,6 @@ class MainActivity : Activity() {
     private var dashboardVisible = false
     private var settingsPageVisible = false
     private var homeCpuGauge: CircularGaugeView? = null
-    private var homeGpuGauge: CircularGaugeView? = null
     private var homeFpsValue: TextView? = null
     private val homeMetricHandler = Handler(Looper.getMainLooper())
     private val homeMetricBusy = java.util.concurrent.atomic.AtomicBoolean(false)
@@ -75,12 +74,10 @@ class MainActivity : Activity() {
             if (homeMetricBusy.compareAndSet(false, true)) {
                 Thread {
                     val cpu = readCpuUsagePercent()
-                    val gpu = readGpuUsagePercent()
                     val fps = selectedPackage?.let { readGameFpsForDashboard(it) }
                     homeMetricHandler.post {
                         if (dashboardVisible) {
                             homeCpuGauge?.setSample(cpu)
-                            homeGpuGauge?.setSample(gpu)
                             homeFpsValue?.text = fps?.let { "$it FPS" } ?: "MENUNGGU GAME / SUMBER FPS"
                         }
                         homeMetricBusy.set(false)
@@ -177,7 +174,7 @@ class MainActivity : Activity() {
     }
 
     private fun verifySupportAccess(onValid: () -> Unit) {
-        // GRAPHICS dan ADVANCED OPTIMIZE terbuka untuk semua pengguna.
+        // ADVANCED OPTIMIZE terbuka untuk semua pengguna.
         onValid()
     }
 
@@ -640,15 +637,14 @@ class MainActivity : Activity() {
         })
         nav.addView(label("GAMING CENTER", 9f, Color.GRAY, true))
         val navItems = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        addNavButton(navItems, "🏠  HOME") { showDashboard() }
-        addNavButton(navItems, "🎮  MY GAMES") { showGameLibrary() }
-        addNavButton(navItems, "🔋  BATTERY") { showBatteryPage() }
-        addNavButton(navItems, "📊  FPS MONITOR") { showMonitorPage() }
-        addNavButton(navItems, "⚡  OPTIMIZE") { showOptimizerPage() }
-        addNavButton(navItems, "🎨  GRAPHICS") { showGraphicsLab() }
-        addNavButton(navItems, "🚀  ADVANCED OPTIMIZE") { showSupportOptimizer() }
-        addNavButton(navItems, "🧹  NOVA CLEANER") { showCleanerPage() }
-        addNavButton(navItems, "⚙️  SETTINGS") { showSettingsPage() }
+        addNavButton(navItems, "HOME") { showDashboard() }
+        addNavButton(navItems, "MY GAMES") { showGameLibrary() }
+        addNavButton(navItems, "BATTERY") { showBatteryPage() }
+        addNavButton(navItems, "FPS MONITOR") { showMonitorPage() }
+        addNavButton(navItems, "OPTIMIZE") { showOptimizerPage() }
+        addNavButton(navItems, "ADVANCED OPTIMIZE") { showSupportOptimizer() }
+        addNavButton(navItems, "NOVA CLEANER") { showCleanerPage() }
+        addNavButton(navItems, "SETTINGS") { showSettingsPage() }
         val navScroll = ScrollView(this).apply {
             isFillViewport = false
             overScrollMode = View.OVER_SCROLL_IF_CONTENT_SCROLLS
@@ -729,16 +725,10 @@ class MainActivity : Activity() {
             marginStart = dp(5); marginEnd = dp(5)
         }
         val cpuPercent = readCpuUsagePercent()
-        val gpuPercent = readGpuUsagePercent()
         val cpuCard = gaugeCard("CPU", cpuPercent, cpuPercent?.let { "$it%" } ?: "N/A",
             if (cpuPercent != null) "Penggunaan sistem aktual" else "Membaca sensor CPU…")
-        val gpuCard = gaugeCard("GPU", gpuPercent, gpuPercent?.let { "$it%" } ?: "N/A",
-            if (gpuPercent != null) "Penggunaan GPU aktual" else "Menunggu akses driver GPU")
         homeCpuGauge = cpuCard.getChildAt(1) as? CircularGaugeView
-        homeGpuGauge = gpuCard.getChildAt(1) as? CircularGaugeView
         gauges.addView(cpuCard, cardParams)
-        gauges.addView(gpuCard,
-            LinearLayout.LayoutParams(0, dp(154), 1f).apply { marginStart = dp(5); marginEnd = dp(5) })
         gauges.addView(gaugeCard("RAM", ramUsedPercent, "$ramUsedPercent%", "$availableRamMb MB tersedia"),
             LinearLayout.LayoutParams(0, dp(154), 1f).apply { marginStart = dp(5); marginEnd = dp(5) })
         main.addView(gauges, LinearLayout.LayoutParams(-1, dp(164)).apply {
@@ -820,7 +810,6 @@ class MainActivity : Activity() {
         dashboardVisible = false
         homeMetricHandler.removeCallbacks(homeMetricRefresh)
         homeCpuGauge = null
-        homeGpuGauge = null
         homeFpsValue = null
         settingsPageVisible = false
         val root = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setBackgroundColor(bg); setPadding(dp(10), dp(10), dp(10), dp(10)) }
@@ -1487,7 +1476,6 @@ class MainActivity : Activity() {
             addView(label("Masa akses Support: 3 bulan kalender sejak aktivasi pertama.", 14f))
             addView(label("Waktu berakhir (server): $expiry", 12f, cyan, true))
             addView(button("ADVANCED OPTIMIZER") { showSupportOptimizer() })
-            addView(button("GRAPHICS UNLOCK CENTER") { showGraphicsLab() })
             addView(label("Preset adalah rekomendasi; Android tidak mengizinkan aplikasi biasa memaksa FPS atau mengubah render grafis game lain.", 12f, Color.LTGRAY))
             addView(button("LOG OUT SUPPORT") {
                 licenseClient.clear()
@@ -1551,93 +1539,6 @@ class MainActivity : Activity() {
         })
         content.addView(label("SYSTEM LIMITATION", 11f, cyan, true))
         content.addView(label("Profil ini menyimpan preferensi dan menjalankan pemeriksaan RAM, suhu, serta mode hemat daya sebelum membuka game. Android tidak mengizinkan NOVA meng-overclock CPU/GPU atau memaksa perubahan proses game.", 12f, Color.LTGRAY))
-        content.addView(button("BACK TO DASHBOARD") { showDashboard() })
-        body.addView(ScrollView(this).apply { isFillViewport = true; addView(content) },
-            LinearLayout.LayoutParams(-1, 0, 1f))
-    }
-
-    private fun showGraphicsLab() {
-        renderGraphicsLab()
-    }
-
-    private fun renderGraphicsLab() {
-        val prefs = getSharedPreferences("nova_support_access", MODE_PRIVATE)
-        val selected = prefs.getString("graphics_profile", "STANDARD") ?: "STANDARD"
-        val profiles = listOf("STANDARD", "VIVID", "HD", "ULTRA", "SUPER EKD")
-        val details = mapOf(
-            "STANDARD" to "Tampilan standar dengan kompatibilitas paling luas.",
-            "VIVID" to "Panduan memilih mode warna vivid melalui pengaturan resmi layar/perangkat; tidak mengubah shader game.",
-            "HD" to "Panduan memilih resolusi dan tekstur tinggi dari menu grafis resmi game jika tersedia.",
-            "ULTRA" to "Panduan memilih kualitas grafis tertinggi di dalam game. Dapat meningkatkan suhu dan konsumsi baterai.",
-            "SUPER EKD" to "Panduan konfigurasi visual tertinggi yang tersedia pada game dan layar. Tidak melakukan upscaling AI, ray tracing, atau DLSS."
-        )
-        val body = createSectionPage("GRAPHICS", "Graphics profile dan rekomendasi kualitas visual.")
-        val content = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(0, dp(4), 0, dp(12))
-        }
-        content.addView(premiumCard().apply {
-            addView(sectionCaption("NOVA GRAPHICS CONTROL"))
-            addView(label("GRAPHICS UNLOCK CENTER", 21f, Color.WHITE, true))
-            addView(label("Kontrol mode game Android yang dapat diterapkan, ditambah profil panduan visual.", 12f, Color.LTGRAY))
-            addView(label("GAME TERPILIH  •  ${selectedPackage ?: "BELUM DIPILIH"}", 12f, cyan, true))
-            addView(label("CURRENT VISUAL PROFILE  •  $selected", 13f, cyan, true))
-        }, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(12) })
-
-        content.addView(premiumCard().apply {
-            addView(sectionCaption("ANDROID GAME MODE"))
-            addView(label("APPLY REAL DEVICE GAME MODE", 17f, Color.WHITE, true))
-            addView(label("Meminta Android/OEM menerapkan intervensi performa game yang didukung. Ini tidak mengubah tekstur atau menyuntikkan DLSS.", 12f, Color.LTGRAY))
-            fun applyAndroidGameMode(mode: String, title: String) {
-                val pkg = selectedPackage
-                if (pkg.isNullOrBlank()) {
-                    Toast.makeText(this@MainActivity, "Pilih game terlebih dahulu di MY GAMES.", Toast.LENGTH_LONG).show()
-                    return
-                }
-                if (!shizukuIsOn()) {
-                    Toast.makeText(this@MainActivity, "Aktifkan dan izinkan Shizuku untuk menerapkan Game Mode.", Toast.LENGTH_LONG).show()
-                    return
-                }
-                val safePackage = pkg.replace("'", "")
-                Thread {
-                    val output = readDashboardShell("cmd game mode $mode '$safePackage'; echo NOVA_GAME_MODE_EXIT:\\$?")
-                    val exitCode = output?.let { Regex("NOVA_GAME_MODE_EXIT:(\\d+)").find(it)?.groupValues?.getOrNull(1)?.toIntOrNull() }
-                    runOnUiThread {
-                        if (exitCode == 0) {
-                            prefs.edit().putString("android_game_mode", mode).apply()
-                            Toast.makeText(this@MainActivity, "$title berhasil diminta ke Android untuk $safePackage.", Toast.LENGTH_LONG).show()
-                        } else {
-                            Toast.makeText(this@MainActivity, "Mode $title tidak didukung atau ditolak perangkat/game ini.", Toast.LENGTH_LONG).show()
-                        }
-                    }
-                }.start()
-            }
-            addView(button("⚡ PERFORMANCE MODE") { applyAndroidGameMode("performance", "Performance Mode") })
-            addView(button("BALANCED / STANDARD MODE") { applyAndroidGameMode("standard", "Standard Mode") })
-            addView(button("🔋 BATTERY MODE") { applyAndroidGameMode("battery", "Battery Mode") })
-            addView(label("Dampaknya bergantung pada versi Android, produsen HP, dan game. Tidak semua perangkat menerapkan perubahan visual.", 11f, Color.LTGRAY))
-        }, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(12) })
-
-        profiles.forEach { profile ->
-            val active = selected == profile
-            content.addView(premiumCard().apply {
-                addView(label(if (active) "✓  $profile  •  SELECTED" else profile, 16f, if (active) cyan else Color.WHITE, true))
-                addView(label(details[profile]!!, 12f, Color.LTGRAY))
-                addView(button(if (active) "PRESET ACTIVE" else "APPLY PRESET") {
-                    prefs.edit().putString("graphics_profile", profile).apply()
-                    renderGraphicsLab()
-                }.apply {
-                    isEnabled = !active
-                    alpha = if (active) 0.65f else 1f
-                })
-            }, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(10) })
-        }
-        content.addView(label("BATAS TEKNOLOGI & HASIL", 11f, cyan, true))
-        content.addView(label("Profil VIVID/HD/ULTRA/SUPER EKD adalah panduan pilihan grafis dalam game, bukan pemroses gambar. Android tidak menyediakan API aplikasi biasa untuk mengganti shader/tekstur game lain atau menambahkan DLSS 5. Peningkatan detail nyata memerlukan dukungan engine/game, GPU, dan fitur upscaling resmi.", 12f, Color.LTGRAY))
-        content.addView(button("OPEN ANDROID DISPLAY SETTINGS") {
-            try { startActivity(Intent(Settings.ACTION_DISPLAY_SETTINGS)) }
-            catch (_: Exception) { Toast.makeText(this@MainActivity, "Pengaturan layar tidak dapat dibuka.", Toast.LENGTH_SHORT).show() }
-        })
         content.addView(button("BACK TO DASHBOARD") { showDashboard() })
         body.addView(ScrollView(this).apply { isFillViewport = true; addView(content) },
             LinearLayout.LayoutParams(-1, 0, 1f))
