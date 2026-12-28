@@ -49,7 +49,9 @@ class FloatingPanelService : Service() {
             fpsOverlay?.text = "FPS  " + (fpsValue?.text?.toString() ?: "—")
             cpuValue?.text = readCpuUsage()?.let { it.toString() + "%" } ?: "MEMBACA…"
             requestFpsSample()
-            handler.postDelayed(this, 2000L)
+            val refreshMs = getSharedPreferences("nova_floating_panel", MODE_PRIVATE)
+                .getInt("hud_refresh_interval_ms", 2000).coerceIn(1000, 5000)
+            handler.postDelayed(this, refreshMs.toLong())
         }
     }
 
@@ -995,6 +997,34 @@ class FloatingPanelService : Service() {
             addMetricVisibilityControl("SHOW FPS", "hud_show_fps", true, fpsHero)
             metricBlocks["CPU"]?.let { addMetricVisibilityControl("SHOW CPU", "hud_show_cpu", true, it) }
             metricBlocks["RAM"]?.let { addMetricVisibilityControl("SHOW RAM", "hud_show_ram", true, it) }
+
+            val refreshOptions = intArrayOf(1000, 2000, 3000, 5000)
+            val refreshTitle = TextView(this@FloatingPanelService).apply {
+                textSize = 9f
+                setTextColor(Color.rgb(175, 205, 220))
+                setPadding(dp(3), dp(5), dp(3), 0)
+            }
+            val refreshSeek = SeekBar(this@FloatingPanelService).apply {
+                max = refreshOptions.lastIndex
+                val saved = panelPrefs.getInt("hud_refresh_interval_ms", 2000)
+                progress = refreshOptions.indices.minByOrNull { kotlin.math.abs(refreshOptions[it] - saved) } ?: 1
+                progressTintList = android.content.res.ColorStateList.valueOf(Color.rgb(0, 175, 255))
+                thumbTintList = android.content.res.ColorStateList.valueOf(Color.WHITE)
+                fun renderRefresh(value: Int) {
+                    refreshTitle.text = "REFRESH RATE  •  ${refreshOptions[value] / 1000.0}s"
+                }
+                renderRefresh(progress)
+                setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                    override fun onProgressChanged(bar: SeekBar?, value: Int, fromUser: Boolean) {
+                        renderRefresh(value)
+                        if (fromUser) panelPrefs.edit().putInt("hud_refresh_interval_ms", refreshOptions[value]).apply()
+                    }
+                    override fun onStartTrackingTouch(bar: SeekBar?) {}
+                    override fun onStopTrackingTouch(bar: SeekBar?) {}
+                })
+            }
+            telemetryCard.addView(refreshTitle)
+            telemetryCard.addView(refreshSeek, LinearLayout.LayoutParams(-1, dp(28)))
 
             detailsHost.addView(telemetryCard, LinearLayout.LayoutParams(-1, -2).apply {
                 topMargin = dp(3)
