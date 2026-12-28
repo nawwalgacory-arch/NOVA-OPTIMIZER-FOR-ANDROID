@@ -1284,11 +1284,12 @@ class MainActivity : Activity() {
         val monitorTask = object : Runnable {
             override fun run() {
                 if (monitorMetricRefresh !== this || isFinishing) return
+                val task = this
                 if (monitorBusy.compareAndSet(false, true)) {
                     Thread {
                         val fps = try { readGameFpsForDashboard(packageName) } catch (_: Exception) { null }
                         homeMetricHandler.post {
-                            if (monitorMetricRefresh === this && !isFinishing) {
+                            if (monitorMetricRefresh === task && !isFinishing) {
                                 liveFpsValue.text = fps?.let { "FPS NOVA  •  $it FPS" }
                                     ?: dashboardFpsUnavailableStatus(packageName)
                             }
