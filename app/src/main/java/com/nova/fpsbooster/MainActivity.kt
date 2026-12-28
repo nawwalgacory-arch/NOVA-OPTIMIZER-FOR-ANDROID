@@ -187,7 +187,7 @@ class MainActivity : Activity() {
         }
         root.addView(label("NOVA • $expectedTier LICENSE", 24f, cyan, true))
         root.addView(label(
-            if (expectedTier == "SUPPORT") "Masukkan license key Support untuk membuka Advanced Optimizer dan Graphics Unlock Center. Masa aktif 3 bulan dimulai saat aktivasi pertama."
+            if (expectedTier == "SUPPORT") "Masukkan license key Support untuk membuka Advanced Optimizer. Masa aktif 3 bulan dimulai saat aktivasi pertama."
             else "Masukkan license key USER untuk mengaktifkan NOVA FPS BOOSTER.",
             14f, Color.LTGRAY
         ))
