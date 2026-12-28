@@ -885,10 +885,14 @@ class MainActivity : Activity() {
             addView(label("URL UNTUK APK LIVE / BROWSER SOURCE", 16f, Color.WHITE, true))
             addView(urlValue)
             addView(button("SALIN URL OVERLAY") {
-                val link = overlayUrl()
-                val clipboard = getSystemService(CLIPBOARD_SERVICE) as ClipboardManager
-                clipboard.setPrimaryClip(ClipData.newPlainText("NOVA Talking Overlay URL", link))
-                Toast.makeText(this@MainActivity, "URL overlay disalin.", Toast.LENGTH_SHORT).show()
+                if (backgroundMode == "gallery") {
+                    Toast.makeText(this@MainActivity, "Background galeri belum bisa dimuat dari URL publik. Gunakan warna/transparan dulu; upload gambar online akan ditambahkan.", Toast.LENGTH_LONG).show()
+                } else {
+                    val link = overlayUrl()
+                    val clipboard = getSystemService(CLIPBOARD_SERVICE) as ClipboardManager
+                    clipboard.setPrimaryClip(ClipData.newPlainText("NOVA Talking Overlay URL", link))
+                    Toast.makeText(this@MainActivity, "URL overlay disalin.", Toast.LENGTH_SHORT).show()
+                }
             })
             addView(label("Catatan: link akan aktif setelah GitHub Pages berhasil dipublikasikan. Animasi suara meminta izin mikrofon dari halaman browser.", 10f, Color.LTGRAY))
         }
