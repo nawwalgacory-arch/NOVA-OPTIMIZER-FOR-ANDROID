@@ -16,7 +16,7 @@ if(mode==='image'&&q.get('image')){const u=q.get('image');if(/^https:\/\//i.test
 const svg=document.getElementById('art');
 const head=kind==='panda'?`
 <ellipse class="ear" cx="105" cy="105" rx="55" ry="60"/><ellipse class="ear" cx="315" cy="105" rx="55" ry="60"/>
-<ellipse cx="210" cy="225" rx="145" ry="155" fill="#f6f4ef" stroke="#29262d" stroke-width="6"/>
+<path d="M170 330 L170 420 Q210 444 250 420 L250 330Z" fill="#f6f4ef" stroke="#29262d" stroke-width="5"/><ellipse cx="210" cy="225" rx="145" ry="155" fill="#f6f4ef" stroke="#29262d" stroke-width="6"/>
 <ellipse class="pandaPatch" cx="155" cy="218" rx="37" ry="48" transform="rotate(25 155 218)"/><ellipse class="pandaPatch" cx="265" cy="218" rx="37" ry="48" transform="rotate(-25 265 218)"/>
 <ellipse cx="210" cy="274" rx="18" ry="13" fill="#242129"/><path d="M210 285 Q196 306 181 294 M210 285 Q224 306 239 294" fill="none" stroke="#242129" stroke-width="6" stroke-linecap="round"/>
 <ellipse class="cheek" cx="112" cy="285" rx="28" ry="15"/><ellipse class="cheek" cx="308" cy="285" rx="28" ry="15"/>
@@ -27,6 +27,7 @@ const head=kind==='panda'?`
 <ellipse class="face" cx="210" cy="232" rx="132" ry="158"/>
 <path class="hair" d="M82 190 Q70 82 173 74 Q225 37 282 78 Q341 103 340 192 Q302 148 279 124 Q233 156 194 122 Q143 166 82 190Z"/>
 <ellipse class="eye" id="eyeL" cx="160" cy="238" rx="10" ry="15"/><ellipse class="eye" id="eyeR" cx="260" cy="238" rx="10" ry="15"/>
+${kind === "boy" ? `<g fill="none" stroke="#25232b" stroke-width="7"><circle cx="160" cy="238" r="34"/><circle cx="260" cy="238" r="34"/><path d="M194 238 Q210 225 226 238"/></g>` : ""}
 <ellipse class="cheek" cx="120" cy="282" rx="28" ry="15"/><ellipse class="cheek" cx="300" cy="282" rx="28" ry="15"/>
 <ellipse class="mouth" id="mouth" cx="210" cy="306" rx="22" ry="13"/>` ;
 const hair=kind==='girl'?'#e98bb9':'#24232b';
