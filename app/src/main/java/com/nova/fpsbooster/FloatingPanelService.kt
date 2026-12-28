@@ -2073,10 +2073,12 @@ class FloatingPanelService : Service() {
 
     private fun readCpuUsage(): Int? = try {
         RandomAccessFile("/proc/stat", "r").use { file ->
-            val values = file.readLine().trim().split(Regex("\\s+")).drop(1).mapNotNull { it.toLongOrNull() }
+            val rawValues = file.readLine().trim().split(Regex("\\s+")).drop(1)
+            // Reject malformed rows instead of compacting fields and shifting CPU columns.
+            if (rawValues.size < 4 || rawValues.any { it.toLongOrNull() == null }) return null
+            val values = rawValues.map { it.toLong() }
             // Linux guest/guest_nice are already included in user/nice; exclude them
             // to avoid double-counting CPU time on Android kernels that expose them.
-            if (values.size < 4) return null
             val counters = values.take(8)
             val idle = counters[3] + counters.getOrElse(4) { 0L }
             val total = counters.sum()
