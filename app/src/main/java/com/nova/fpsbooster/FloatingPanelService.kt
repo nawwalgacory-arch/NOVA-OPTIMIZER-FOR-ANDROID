@@ -855,8 +855,8 @@ class FloatingPanelService : Service() {
                             cleanerResult.text = when {
                                 scan == null -> "Scan gagal. Periksa koneksi dan izin Shizuku."
                                 paths.isEmpty() -> "Tidak ditemukan folder kosong di lokasi bersama yang dapat dipindai. Folder privat aplikasi dilindungi Android."
-                                else -> "Ditemukan \${paths.size} folder kosong untuk ditinjau:\\n" + paths.joinToString("\\n") +
-                                    "\\nBelum ada yang dihapus. Tinjau lokasi melalui pengelola file sebelum menghapus."
+                                else -> "Ditemukan " + paths.size + " folder kosong untuk ditinjau:\n" + paths.joinToString("\n") +
+                                    "\nBelum ada yang dihapus. Tinjau lokasi melalui pengelola file sebelum menghapus."
                             }
                         }
                     }.start()
@@ -883,7 +883,7 @@ class FloatingPanelService : Service() {
                         val freed = if (before != null && after != null) ((after - before).coerceAtLeast(0L) * 1024L) else 0L
                         handler.post {
                             cleanerResult.text = if (exitCode == 0) {
-                                "Pembersihan cache selesai. Ruang kosong bertambah \${freed / 1048576L} MB. Android hanya memangkas cache yang dinilai aman; data game dan file pribadi tidak disentuh."
+                                "Pembersihan cache selesai. Ruang kosong bertambah " + (freed / 1048576L) + " MB. Android hanya memangkas cache yang dinilai aman; data game dan file pribadi tidak disentuh."
                             } else "Pembersihan gagal. Pastikan Shizuku aktif dan izin NOVA diberikan."
                         }
                     }.start()
