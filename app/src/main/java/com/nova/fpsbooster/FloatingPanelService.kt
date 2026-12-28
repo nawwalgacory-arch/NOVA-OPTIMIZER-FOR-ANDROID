@@ -925,7 +925,7 @@ class FloatingPanelService : Service() {
                     topMargin = dp(6)
                     if (title == "CPU") rightMargin = dp(4) else leftMargin = dp(4)
                 })
-                metricBlocks[title] = block
+                metricBlocks[title.substringBefore(' ')] = block
                 return value
             }
             cpuValue = metricBlock("CPU LOAD", "MEMBACA…")
