@@ -954,7 +954,7 @@ class FloatingPanelService : Service() {
                                 cleanerItems.addView(check)
                             }
                             val totalKb = unique.sumOf { it.sizeKb }
-                            cleanerResult.text = "Ditemukan ${unique.size} item • perkiraan ${totalKb / 1024} MB. Folder sisa hanya ditandai jika Package Manager tidak menemukan paket terpasang. Akses Android/data bergantung pada versi Android dan izin Shizuku."
+                            cleanerResult.text = "Ditemukan ${unique.size} item • perkiraan ${totalKb / 1024} MB. " + if (orphanOutput == null) "Android/data tidak dapat diakses pada perangkat ini; folder sisa aplikasi tidak ikut dipindai." else "Folder sisa ditandai hanya jika Package Manager tidak menemukan paket terpasang."
                             deleteSelectedButton.visibility = if (unique.isEmpty()) View.GONE else View.VISIBLE
                         }
                     }.start()
