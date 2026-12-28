@@ -30,6 +30,9 @@ class FloatingPanelService : Service() {
     private var boostStatusValue: TextView? = null
     private var pingValue: TextView? = null
     private var signalValue: TextView? = null
+    private var clockValue: TextView? = null
+    private var fpsOverlay: TextView? = null
+    private var fpsOverlayParams: WindowManager.LayoutParams? = null
     private var previousGpuCounters: LongArray? = null
     private val gpuReadInProgress = AtomicBoolean(false)
     private var lastNetworkSampleAt = 0L
@@ -45,6 +48,8 @@ class FloatingPanelService : Service() {
             val level = battery?.getIntExtra(BatteryManager.EXTRA_LEVEL, -1) ?: -1
             ramValue?.text = (memory.availMem / 1048576L).toString() + " MB"
             batteryValue?.text = if (level >= 0) level.toString() + "%" else "N/A"
+            clockValue?.text = java.text.SimpleDateFormat("hh:mm a", java.util.Locale.getDefault()).format(java.util.Date())
+            fpsOverlay?.text = "FPS  " + (fpsValue?.text?.toString() ?: "—")
             cpuValue?.text = readCpuUsage()?.let { it.toString() + "%" } ?: "MEMBACA…"
             requestFpsSample()
             requestGpuSample()
@@ -139,8 +144,8 @@ class FloatingPanelService : Service() {
             setPadding(dp(12), dp(11), dp(12), dp(11))
             background = GradientDrawable(GradientDrawable.Orientation.TL_BR,
                 intArrayOf(Color.rgb(7, 15, 29), Color.rgb(3, 8, 17))).apply {
-                cornerRadius = dp(16).toFloat()
-                setStroke(dp(1), Color.rgb(0, 115, 205))
+                cornerRadius = dp(18).toFloat()
+                setStroke(dp(1), Color.rgb(0, 190, 220))
             }
             elevation = dp(10).toFloat()
 
@@ -149,7 +154,7 @@ class FloatingPanelService : Service() {
                 gravity = Gravity.CENTER_VERTICAL
             }
             header.addView(TextView(this@FloatingPanelService).apply {
-                text = "NOVA  FPS BOOSTER"
+                text = "NOVA  //  GAME HUD"
                 textSize = 13f
                 setTextColor(Color.rgb(30, 190, 255))
                 typeface = Typeface.DEFAULT_BOLD
@@ -199,8 +204,15 @@ class FloatingPanelService : Service() {
             }
             addView(boostButton, LinearLayout.LayoutParams(-1, dp(42)).apply { topMargin = dp(5) })
 
+            addView(TextView(this@FloatingPanelService).apply {
+                text = "MONITORING INFO  •  LIVE STATUS"
+                textSize = 10f
+                typeface = Typeface.DEFAULT_BOLD
+                setTextColor(Color.rgb(0, 190, 220))
+                setPadding(dp(3), dp(5), dp(3), dp(2))
+            })
             val grid = GridLayout(this@FloatingPanelService).apply {
-                columnCount = 2
+                columnCount = 3
                 rowCount = 2
             }
             fun tile(title: String, initial: String): TextView {
@@ -226,15 +238,15 @@ class FloatingPanelService : Service() {
                 }
                 box.addView(value)
                 grid.addView(box, GridLayout.LayoutParams().apply {
-                    width = dp(94); height = dp(56)
+                    width = dp(96); height = dp(56)
                     setMargins(dp(3), dp(3), dp(3), dp(3))
                 })
                 return value
             }
-            fpsValue = tile("FPS", "N/A")
+            fpsValue = tile("FPS", "MENGUKUR…")
             ramValue = tile("RAM", "—")
-            cpuValue = tile("CPU", "—")
-            gpuValue = tile("GPU", "N/A")
+            cpuValue = tile("CPU", "MEMBACA…")
+            gpuValue = tile("GPU", "MEMBACA…")
             addView(grid)
 
             val networkRow = LinearLayout(this@FloatingPanelService).apply {
@@ -242,7 +254,7 @@ class FloatingPanelService : Service() {
                 gravity = Gravity.CENTER_VERTICAL
                 setPadding(dp(5), dp(5), dp(5), dp(5))
                 addView(TextView(this@FloatingPanelService).apply {
-                    text = "PING"
+                    text = "MONITORING INFO"
                     textSize = 10f
                     setTextColor(Color.LTGRAY)
                 }, LinearLayout.LayoutParams(0, -2, 1f))
@@ -254,17 +266,17 @@ class FloatingPanelService : Service() {
                 }
                 addView(pingValue)
                 addView(TextView(this@FloatingPanelService).apply {
-                    text = "   SIGNAL"
+                    text = "   TIME"
                     textSize = 10f
                     setTextColor(Color.LTGRAY)
                 })
-                signalValue = TextView(this@FloatingPanelService).apply {
-                    text = "N/A"
+                clockValue = TextView(this@FloatingPanelService).apply {
+                    text = "--:--"
                     textSize = 12f
                     typeface = Typeface.DEFAULT_BOLD
                     setTextColor(Color.rgb(0, 190, 255))
                 }
-                addView(signalValue)
+                addView(clockValue)
             }
             addView(networkRow)
 
@@ -370,7 +382,7 @@ class FloatingPanelService : Service() {
             val dragPrefs = getSharedPreferences("nova_floating_panel", MODE_PRIVATE)
             var selectedDragMode = dragPrefs.getString("drag_fire_mode", "SMOOTH") ?: "SMOOTH"
             val dragFireTitle = TextView(this@FloatingPanelService).apply {
-                text = "DRAG FIRE"
+                text = "FIRE DRAG"
                 textSize = 11f
                 typeface = Typeface.DEFAULT_BOLD
                 setTextColor(Color.rgb(0, 190, 255))
@@ -454,13 +466,38 @@ class FloatingPanelService : Service() {
                 leftMargin = dp(2); rightMargin = dp(2); bottomMargin = dp(3)
             })
 
+            val fpsDisplayRow = LinearLayout(this@FloatingPanelService).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(dp(4), dp(5), dp(4), dp(5))
+                addView(TextView(this@FloatingPanelService).apply {
+                    text = "FPS DI LAYAR  •  KIRI BAWAH"
+                    textSize = 10f
+                    setTextColor(Color.LTGRAY)
+                }, LinearLayout.LayoutParams(0, -2, 1f))
+                addView(Button(this@FloatingPanelService).apply {
+                    text = if (getSharedPreferences("nova_floating_panel", MODE_PRIVATE).getBoolean("fps_overlay_enabled", false)) "ON" else "OFF"
+                    isAllCaps = false
+                    textSize = 10f
+                    setTextColor(Color.WHITE)
+                    setOnClickListener {
+                        val prefs = getSharedPreferences("nova_floating_panel", MODE_PRIVATE)
+                        val enabled = !prefs.getBoolean("fps_overlay_enabled", false)
+                        prefs.edit().putBoolean("fps_overlay_enabled", enabled).apply()
+                        text = if (enabled) "ON" else "OFF"
+                        setFpsOverlayEnabled(enabled)
+                    }
+                }, LinearLayout.LayoutParams(dp(58), dp(32)))
+            }
+            addView(fpsDisplayRow)
+
             val opacityRow = LinearLayout(this@FloatingPanelService).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
                 setPadding(dp(3), dp(4), dp(3), dp(5))
             }
             opacityRow.addView(TextView(this@FloatingPanelService).apply {
-                text = "Opacity"
+                text = "OPACITY"
                 textSize = 11f
                 setTextColor(Color.LTGRAY)
             })
@@ -497,7 +534,7 @@ class FloatingPanelService : Service() {
         val container = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             addView(bubble, LinearLayout.LayoutParams(dp(48), dp(48)))
-            addView(card, LinearLayout.LayoutParams(dp(222), -2).apply { topMargin = dp(6) })
+            addView(card, LinearLayout.LayoutParams(dp(330), -2).apply { topMargin = dp(6) })
         }
         val params = WindowManager.LayoutParams(
             WindowManager.LayoutParams.WRAP_CONTENT, WindowManager.LayoutParams.WRAP_CONTENT,
