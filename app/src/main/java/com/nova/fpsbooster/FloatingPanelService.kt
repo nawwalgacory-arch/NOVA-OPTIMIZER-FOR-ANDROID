@@ -890,12 +890,14 @@ class FloatingPanelService : Service() {
                     cornerRadius = dp(7).toFloat()
                 }
             })
+            fpsHero.visibility = if (panelPrefs.getBoolean("hud_show_fps", true)) View.VISIBLE else View.GONE
             telemetryCard.addView(fpsHero, LinearLayout.LayoutParams(-1, -2).apply {
                 topMargin = dp(7)
             })
             val systemMetrics = LinearLayout(this@FloatingPanelService).apply {
                 orientation = LinearLayout.HORIZONTAL
             }
+            val metricBlocks = mutableMapOf<String, LinearLayout>()
             fun metricBlock(title: String, initial: String): TextView {
                 val block = LinearLayout(this@FloatingPanelService).apply {
                     orientation = LinearLayout.VERTICAL
@@ -923,10 +925,13 @@ class FloatingPanelService : Service() {
                     topMargin = dp(6)
                     if (title == "CPU") rightMargin = dp(4) else leftMargin = dp(4)
                 })
+                metricBlocks[title] = block
                 return value
             }
             cpuValue = metricBlock("CPU LOAD", "MEMBACA…")
             ramValue = metricBlock("RAM USED", "MEMBACA…")
+            metricBlocks["CPU"]?.visibility = if (panelPrefs.getBoolean("hud_show_cpu", true)) View.VISIBLE else View.GONE
+            metricBlocks["RAM"]?.visibility = if (panelPrefs.getBoolean("hud_show_ram", true)) View.VISIBLE else View.GONE
             telemetryCard.addView(systemMetrics)
 
             // Monitoring Info owns these controls; each metric can be resized independently.
@@ -962,6 +967,34 @@ class FloatingPanelService : Service() {
             addMonitoringSizeControl("FPS SIZE", "hud_fps_text_size", 25) { fpsValue?.textSize = it }
             addMonitoringSizeControl("CPU SIZE", "hud_cpu_text_size", 17) { cpuValue?.textSize = it }
             addMonitoringSizeControl("RAM SIZE", "hud_ram_text_size", 17) { ramValue?.textSize = it }
+
+            // Independent visibility switches stay inside Monitoring Info.
+            fun addMetricVisibilityControl(label: String, key: String, defaultValue: Boolean, target: View) {
+                val row = LinearLayout(this@FloatingPanelService).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    gravity = Gravity.CENTER_VERTICAL
+                    setPadding(dp(3), dp(2), dp(3), dp(2))
+                }
+                row.addView(TextView(this@FloatingPanelService).apply {
+                    text = label
+                    textSize = 9f
+                    typeface = Typeface.DEFAULT_BOLD
+                    setTextColor(Color.rgb(175, 205, 220))
+                }, LinearLayout.LayoutParams(0, -2, 1f))
+                row.addView(android.widget.Switch(this@FloatingPanelService).apply {
+                    isChecked = panelPrefs.getBoolean(key, defaultValue)
+                    thumbTintList = android.content.res.ColorStateList.valueOf(Color.WHITE)
+                    trackTintList = android.content.res.ColorStateList.valueOf(Color.rgb(0, 135, 190))
+                    setOnCheckedChangeListener { _, checked ->
+                        panelPrefs.edit().putBoolean(key, checked).apply()
+                        target.visibility = if (checked) View.VISIBLE else View.GONE
+                    }
+                })
+                telemetryCard.addView(row)
+            }
+            addMetricVisibilityControl("SHOW FPS", "hud_show_fps", true, fpsHero)
+            metricBlocks["CPU"]?.let { addMetricVisibilityControl("SHOW CPU", "hud_show_cpu", true, it) }
+            metricBlocks["RAM"]?.let { addMetricVisibilityControl("SHOW RAM", "hud_show_ram", true, it) }
 
             detailsHost.addView(telemetryCard, LinearLayout.LayoutParams(-1, -2).apply {
                 topMargin = dp(3)
