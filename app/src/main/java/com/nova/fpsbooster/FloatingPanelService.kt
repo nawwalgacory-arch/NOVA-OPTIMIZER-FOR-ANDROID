@@ -874,15 +874,15 @@ class FloatingPanelService : Service() {
                                 val failures = mutableListOf<String>()
                                 selected.forEach { item ->
                                     val command = if (item.kind == "FOLDER KOSONG") {
-                                        "rmdir -- \${cleanerShellQuote(item.path)}"
+                                        "rmdir -- ${cleanerShellQuote(item.path)}"
                                     } else {
-                                        "rm -- \${cleanerShellQuote(item.path)}"
+                                        "rm -- ${cleanerShellQuote(item.path)}"
                                     }
                                     val result = runShizukuCommand("$command; echo NOVA_DELETE_EXIT:\\$?")
                                     if (result?.contains("NOVA_DELETE_EXIT:0") == true) deleted++ else failures.add(item.path)
                                 }
                                 handler.post {
-                                    cleanerResult.text = "Terhapus: $deleted dari \${selected.size} item." +
+                                    cleanerResult.text = "Terhapus: $deleted dari ${selected.size} item." +
                                         if (failures.isEmpty()) " Scan ulang untuk memperbarui daftar." else "\nGagal: " + failures.take(5).joinToString(", ")
                                     cleanerItems.removeAllViews()
                                     cleanerChecks.clear()
@@ -908,7 +908,7 @@ class FloatingPanelService : Service() {
                     deleteSelectedButton.visibility = View.GONE
                     Thread {
                         val emptyOutput = runShizukuCommand("for d in /sdcard/Download /sdcard/Documents /sdcard/DCIM /sdcard/Pictures /sdcard/Movies /sdcard/Music; do [ -d \$d ] && find \$d -type d -empty -print 2>/dev/null; done | head -60")
-                        val tempOutput = runShizukuCommand("for d in /sdcard/Download /sdcard/Documents /sdcard/DCIM /sdcard/Pictures /sdcard/Movies /sdcard/Music; do [ -d \$d ] && find \$d -type f \\\\( -iname '*.tmp' -o -iname '*.temp' -o -iname '*.bak' -o -iname '*.old' -o -iname '*.log' \\\\) -exec du -k {} + 2>/dev/null; done | head -60")
+                        val tempOutput = runShizukuCommand("for d in /sdcard/Download /sdcard/Documents /sdcard/DCIM /sdcard/Pictures /sdcard/Movies /sdcard/Music; do [ -d "\$d" ] && for pattern in '*.tmp' '*.temp' '*.bak' '*.old' '*.log'; do find "\$d" -type f -iname "\$pattern" -exec du -k {} + 2>/dev/null; done; done | head -60")
                         val apkOutput = runShizukuCommand("find /sdcard/Download -type f -iname '*.apk' -exec du -k {} + 2>/dev/null | head -30")
                         val found = mutableListOf<CleanerCandidate>()
                         emptyOutput.orEmpty().lineSequence().map { it.trim() }
@@ -935,7 +935,7 @@ class FloatingPanelService : Service() {
                             cleanerCandidates.addAll(unique)
                             unique.forEach { item ->
                                 val check = android.widget.CheckBox(this@FloatingPanelService).apply {
-                                    text = item.kind + " • " + if (item.sizeKb > 0L) "\${item.sizeKb} KB" else "0 KB" +
+                                    text = item.kind + " • " + (if (item.sizeKb > 0L) "${item.sizeKb} KB" else "0 KB") +
                                         "\n" + item.path
                                     textSize = 9f
                                     setTextColor(Color.WHITE)
@@ -946,7 +946,7 @@ class FloatingPanelService : Service() {
                                 cleanerItems.addView(check)
                             }
                             val totalKb = unique.sumOf { it.sizeKb }
-                            cleanerResult.text = "Ditemukan \${unique.size} item • perkiraan \${totalKb / 1024} MB. Pilih item yang memang tidak diperlukan. Android/data dan data privat aplikasi tidak dipindai."
+                            cleanerResult.text = "Ditemukan ${unique.size} item • perkiraan ${totalKb / 1024} MB. Pilih item yang memang tidak diperlukan. Android/data dan data privat aplikasi tidak dipindai."
                             deleteSelectedButton.visibility = if (unique.isEmpty()) View.GONE else View.VISIBLE
                         }
                     }.start()
