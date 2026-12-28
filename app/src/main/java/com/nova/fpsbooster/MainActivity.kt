@@ -462,8 +462,14 @@ class MainActivity : Activity() {
             val safeLayer = layer.replace("'", "'\\''")
             val output = readDashboardShell("dumpsys SurfaceFlinger --latency '$safeLayer'") ?: continue
             val times = output.lineSequence().mapNotNull { line ->
-                val values = line.trim().split(Regex("\\s+")).mapNotNull { it.toLongOrNull() }
-                if (values.size < 3) null else values[1].takeIf { it > 0L }
+                val columns = line.trim().split(Regex("\\s+"))
+                if (columns.size < 3) return@mapNotNull null
+                // Keep the SurfaceFlinger column positions intact; never compact
+                // malformed fields into a misleading timestamp.
+                val desiredPresent = columns[0].toLongOrNull() ?: return@mapNotNull null
+                val actualPresent = columns[1].toLongOrNull() ?: return@mapNotNull null
+                val frameReady = columns[2].toLongOrNull() ?: return@mapNotNull null
+                if (desiredPresent < 0L || frameReady < 0L) null else actualPresent.takeIf { it > 0L }
             }.distinct().sorted().takeLast(90)
             if (times.size < 2) continue
 
