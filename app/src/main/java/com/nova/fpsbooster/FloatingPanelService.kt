@@ -1078,7 +1078,14 @@ class FloatingPanelService : Service() {
                 setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
                     override fun onProgressChanged(bar: SeekBar?, value: Int, fromUser: Boolean) {
                         renderRefresh(value)
-                        if (fromUser) panelPrefs.edit().putInt("hud_refresh_interval_ms", refreshOptions[value]).apply()
+                        if (fromUser) {
+                            val interval = refreshOptions[value]
+                            panelPrefs.edit().putInt("hud_refresh_interval_ms", interval).apply()
+                            telemetryIntervalLabel?.text = "AUTO • " + (interval / 1000.0) + "s"
+                            // Apply the new interval now instead of waiting for the old timer to expire.
+                            handler.removeCallbacks(refresh)
+                            handler.post(refresh)
+                        }
                     }
                     override fun onStartTrackingTouch(bar: SeekBar?) {}
                     override fun onStopTrackingTouch(bar: SeekBar?) {}
