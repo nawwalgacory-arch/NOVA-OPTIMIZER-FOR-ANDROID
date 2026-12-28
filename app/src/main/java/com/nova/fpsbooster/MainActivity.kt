@@ -1142,13 +1142,13 @@ class MainActivity : Activity() {
                 append("\n\nPERHATIAN\n")
                 warnings.forEach { append("• $it\n") }
             }
-            append("\nNOVA telah memeriksa kondisi sistem. Android tetap mengatur CPU/GPU; aplikasi ini tidak memaksa FPS, clock, atau menghentikan aplikasi lain.")
+            append("\nNOVA telah memeriksa kondisi sistem. Android tetap mengatur performa perangkat; aplikasi ini tidak memaksa FPS atau menghentikan aplikasi lain.")
         }
 
         val summary = buildString {
             append("NOVA Smart Booster selesai memeriksa kondisi HP. RAM tersedia: ${availableRamMb} MB. Suhu baterai: ${batteryTemperatureText}. Status termal: ${thermalText}.")
             if (warnings.isNotEmpty()) append(" Perhatian: " + warnings.joinToString(" "))
-            append(" Android tetap mengatur CPU/GPU; NOVA tidak memaksa FPS atau menghentikan aplikasi lain.")
+            append(" Android tetap mengatur performa perangkat; NOVA tidak memaksa FPS atau menghentikan aplikasi lain.")
         }
         Toast.makeText(this, summary, Toast.LENGTH_LONG).show()
         val floatingPanelEnabled = getSharedPreferences("nova_ui_preferences", MODE_PRIVATE).getBoolean("floating_panel_enabled", false)
@@ -1288,40 +1288,12 @@ class MainActivity : Activity() {
     }
 
     private fun showDeveloper() {
-        developerUnlocked = false
-        licenseClient.adminSignOut()
-        if (!BuildConfig.DEV_EDITION) {
-            showDashboard()
-            return
-        }
-
-        // DEV edition does not require a USER/SUPPORT license or a separate
-        // developer access key to open the developer area. Sensitive license
-        // administration remains protected by Supabase Auth + server-side
-        // active-admin authorization inside Key Center.
-        developerUnlocked = true
-        val root = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(24), dp(24), dp(24), dp(24))
-            setBackgroundColor(bg)
-            addView(label("NOVA DEVELOPER", 25f, Color.WHITE, true))
-            addView(label("DEV EDITION  /  DEVELOPER TOOLS", 11f, cyan, true))
-            addView(label("Akses DEV tidak memerlukan License Key. Untuk membuat, melihat, atau mencabut lisensi, masuk menggunakan akun admin Supabase yang terdaftar dan aktif di server.", 13f, Color.LTGRAY))
-            addView(button("OPEN DEVELOPER KEY CENTER  →") { showKeyCenter() })
-            addView(button("SUPPORT LICENSE LOGIN") {
-                developerUnlocked = false
-                showLicenseActivation("SUPPORT")
-            })
-            addView(button("BACK TO DASHBOARD") {
-                developerUnlocked = false
-                showDashboard()
-            })
-        }
-        setContentView(root)
+        // Universal public build: no separate developer/license login surface.
+        showDashboard()
     }
 
     private fun activateSupportAccess() {
-        showLicenseActivation("SUPPORT")
+        showDashboard()
     }
 
     private fun showSupportLockedNotice() {
@@ -1410,7 +1382,7 @@ class MainActivity : Activity() {
             }
         })
         content.addView(label("SYSTEM LIMITATION", 11f, cyan, true))
-        content.addView(label("Profil ini menyimpan preferensi dan menjalankan pemeriksaan RAM, suhu, serta mode hemat daya sebelum membuka game. Android tidak mengizinkan NOVA meng-overclock CPU/GPU atau memaksa perubahan proses game.", 12f, Color.LTGRAY))
+        content.addView(label("Profil ini menyimpan preferensi dan menjalankan pemeriksaan RAM, suhu, serta mode hemat daya sebelum membuka game. Android tidak mengizinkan NOVA meng-overclock prosesor atau memaksa perubahan proses game.", 12f, Color.LTGRAY))
         content.addView(button("BACK TO DASHBOARD") { showDashboard() })
         body.addView(ScrollView(this).apply { isFillViewport = true; addView(content) },
             LinearLayout.LayoutParams(-1, 0, 1f))
