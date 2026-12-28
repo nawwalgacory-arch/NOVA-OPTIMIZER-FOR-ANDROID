@@ -66,15 +66,25 @@ class MainActivity : Activity() {
             if (!dashboardVisible || isFinishing) return
             if (homeMetricBusy.compareAndSet(false, true)) {
                 Thread {
-                    val cpu = readCpuUsagePercent()
-                    // Keep the dashboard FPS monitor active in NOVA when no game is selected.
-                    val fpsTarget = selectedPackage ?: packageName
-                    val fps = readGameFpsForDashboard(fpsTarget)
-                    homeMetricHandler.post {
-                        if (dashboardVisible) {
-                            homeCpuGauge?.setSample(cpu)
-                            homeFpsValue?.text = fps?.let { "$it FPS" } ?: "MENUNGGU GAME / SUMBER FPS"
+                    try {
+                        val cpu = readCpuUsagePercent()
+                        // Keep the dashboard FPS monitor active in NOVA when no game is selected.
+                        val fpsTarget = selectedPackage ?: packageName
+                        val fps = readGameFpsForDashboard(fpsTarget)
+                        homeMetricHandler.post {
+                            if (dashboardVisible && !isFinishing) {
+                                homeCpuGauge?.setSample(cpu)
+                                homeFpsValue?.text = fps?.let { "$it FPS" } ?: "MENUNGGU GAME / SUMBER FPS"
+                            }
                         }
+                    } catch (_: Exception) {
+                        homeMetricHandler.post {
+                            if (dashboardVisible && !isFinishing) {
+                                homeCpuGauge?.setSample(null)
+                                homeFpsValue?.text = "SUMBER FPS TIDAK TERSEDIA"
+                            }
+                        }
+                    } finally {
                         homeMetricBusy.set(false)
                     }
                 }.start()
@@ -367,7 +377,11 @@ class MainActivity : Activity() {
     private fun readCpuCounters(): LongArray? = try {
         RandomAccessFile("/proc/stat", "r").use { file ->
             val values = file.readLine().trim().split(Regex("\\s+")).drop(1).mapNotNull { it.toLongOrNull() }
-            if (values.size < 4) null else longArrayOf(values.sum(), values[3] + values.getOrElse(4) { 0L })
+            if (values.size < 4) null else {
+                // guest and guest_nice are already included in user and nice.
+                val counters = values.take(8)
+                longArrayOf(counters.sum(), counters[3] + counters.getOrElse(4) { 0L })
+            }
         }
     } catch (_: Exception) { null }
 
@@ -378,7 +392,7 @@ class MainActivity : Activity() {
             val second = readCpuCounters() ?: return null
             val total = second[0] - first[0]
             val idle = second[1] - first[1]
-            if (total <= 0L || idle < 0L) null
+            if (total <= 0L || idle < 0L || idle > total) null
             else (((total - idle) * 100L) / total).toInt().coerceIn(0, 100)
         } catch (_: Exception) { null }
     }
