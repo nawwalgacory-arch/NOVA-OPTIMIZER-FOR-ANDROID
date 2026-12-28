@@ -136,6 +136,7 @@ class FloatingPanelService : Service() {
         val panelPrefs = getSharedPreferences("nova_floating_panel", MODE_PRIVATE)
         var opacity = panelPrefs.getInt("panel_opacity", 80).coerceIn(0, 100)
         var lastVisibleOpacity = panelPrefs.getInt("panel_last_visible_opacity", 80).coerceIn(1, 100)
+        var panelLocked = panelPrefs.getBoolean("panel_position_locked", false)
         lateinit var card: LinearLayout
         fun applyOpacity(value: Int) {
             opacity = value.coerceIn(0, 100)
@@ -277,6 +278,12 @@ class FloatingPanelService : Service() {
                     "fps_overlay_enabled",
                     false
                 ) { enabled -> setFpsOverlayEnabled(enabled) }
+                preferenceRow(
+                    "LOCK PANEL POSITION",
+                    "Cegah bubble dan jendela berpindah saat disentuh.",
+                    "panel_position_locked",
+                    false
+                ) { locked -> panelLocked = locked }
                 preferenceRow(
                     "AUTO OPEN GAME",
                     "Buka game terpilih saat tombol BOOST diaktifkan.",
@@ -1329,7 +1336,11 @@ class FloatingPanelService : Service() {
             WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
             PixelFormat.TRANSLUCENT
-        ).apply { gravity = Gravity.TOP or Gravity.START; x = dp(8); y = dp(120) }
+        ).apply {
+            gravity = Gravity.TOP or Gravity.START
+            x = panelPrefs.getInt("panel_x", dp(8)).coerceAtLeast(0)
+            y = panelPrefs.getInt("panel_y", dp(120)).coerceAtLeast(0)
+        }
 
         fun togglePanel() {
             if (opacity == 0) {
@@ -1348,12 +1359,15 @@ class FloatingPanelService : Service() {
                     sx = event.rawX; sy = event.rawY; px = params.x; py = params.y; true
                 }
                 MotionEvent.ACTION_MOVE -> {
-                    params.x = px + (event.rawX - sx).toInt()
-                    params.y = py + (event.rawY - sy).toInt()
-                    try { wm.updateViewLayout(container, params) } catch (_: Exception) {}
+                    if (!panelLocked) {
+                        params.x = (px + (event.rawX - sx).toInt()).coerceAtLeast(0)
+                        params.y = (py + (event.rawY - sy).toInt()).coerceAtLeast(0)
+                        try { wm.updateViewLayout(container, params) } catch (_: Exception) {}
+                    }
                     true
                 }
                 MotionEvent.ACTION_UP -> {
+                    if (!panelLocked) panelPrefs.edit().putInt("panel_x", params.x).putInt("panel_y", params.y).apply()
                     if (kotlin.math.abs(event.rawX - sx) < dp(6) &&
                         kotlin.math.abs(event.rawY - sy) < dp(6)) bubble.performClick()
                     true
