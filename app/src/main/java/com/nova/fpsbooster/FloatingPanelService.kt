@@ -878,7 +878,7 @@ class FloatingPanelService : Service() {
                                     } else {
                                         "rm -- ${cleanerShellQuote(item.path)}"
                                     }
-                                    val result = runShizukuCommand("$command; echo NOVA_DELETE_EXIT:\\$?")
+                                    val result = runShizukuCommand("$command; echo NOVA_DELETE_EXIT:\$?")
                                     if (result?.contains("NOVA_DELETE_EXIT:0") == true) deleted++ else failures.add(item.path)
                                 }
                                 handler.post {
@@ -917,10 +917,10 @@ class FloatingPanelService : Service() {
                         fun addDuResults(output: String?, kind: String) {
                             output.orEmpty().lineSequence().forEach { line ->
                                 val trimmed = line.trim()
-                                val split = trimmed.indexOf(' ')
-                                if (split > 0) {
-                                    val size = trimmed.substring(0, split).toLongOrNull() ?: 0L
-                                    val file = trimmed.substring(split).trim()
+                                val match = Regex("^(\\d+)\\s+(.+)$").find(line.trim())
+                                if (match != null) {
+                                    val size = match.groupValues[1].toLongOrNull() ?: 0L
+                                    val file = match.groupValues[2].trim()
                                     if (file.startsWith("/sdcard/") && !file.contains("/Android/data/") &&
                                         !file.contains("/Android/obb/") && file.isNotBlank()) {
                                         found.add(CleanerCandidate(file, kind, size))
