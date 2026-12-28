@@ -322,6 +322,66 @@ class FloatingPanelService : Service() {
                 }
                 fpsPositionControl("FPS POSITION X", "fps_overlay_x", 3)
                 fpsPositionControl("FPS POSITION Y", "fps_overlay_y", 4)
+                val fpsSizeTitle = TextView(this@FloatingPanelService).apply {
+                    text = "FPS TEXT SIZE"
+                    textSize = 10f
+                    typeface = Typeface.DEFAULT_BOLD
+                    setTextColor(Color.WHITE)
+                    setPadding(dp(8), dp(6), dp(8), 0)
+                }
+                form.addView(fpsSizeTitle)
+                val fpsSizeValue = TextView(this@FloatingPanelService).apply {
+                    textSize = 10f
+                    setTextColor(Color.LTGRAY)
+                }
+                val fpsSizeSeek = SeekBar(this@FloatingPanelService).apply {
+                    max = 24
+                    progress = (prefs.getInt("fps_overlay_text_size", 13) - 10).coerceIn(0, 24)
+                    progressTintList = android.content.res.ColorStateList.valueOf(Color.rgb(0, 175, 255))
+                    thumbTintList = android.content.res.ColorStateList.valueOf(Color.WHITE)
+                    fpsSizeValue.text = "${progress + 10} sp"
+                    setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                        override fun onProgressChanged(bar: SeekBar?, value: Int, fromUser: Boolean) {
+                            val size = value + 10
+                            fpsSizeValue.text = "$size sp"
+                            if (fromUser) {
+                                prefs.edit().putInt("fps_overlay_text_size", size).apply()
+                                fpsOverlay?.textSize = size.toFloat()
+                            }
+                        }
+                        override fun onStartTrackingTouch(bar: SeekBar?) {}
+                        override fun onStopTrackingTouch(bar: SeekBar?) {}
+                    })
+                }
+                form.addView(fpsSizeValue)
+                form.addView(fpsSizeSeek, LinearLayout.LayoutParams(-1, dp(34)))
+                form.addView(TextView(this@FloatingPanelService).apply {
+                    text = "FPS TEXT COLOR"
+                    textSize = 10f
+                    typeface = Typeface.DEFAULT_BOLD
+                    setTextColor(Color.WHITE)
+                    setPadding(dp(8), dp(6), dp(8), dp(3))
+                })
+                val colorRow = LinearLayout(this@FloatingPanelService).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    gravity = Gravity.CENTER
+                }
+                val fpsColors = linkedMapOf("WHITE" to Color.WHITE, "CYAN" to Color.rgb(0, 220, 255), "GREEN" to Color.rgb(100, 255, 130))
+                fpsColors.forEach { (name, color) ->
+                    colorRow.addView(Button(this@FloatingPanelService).apply {
+                        text = name
+                        isAllCaps = false
+                        textSize = 9f
+                        setTextColor(color)
+                        setOnClickListener {
+                            prefs.edit().putString("fps_overlay_color", name).apply()
+                            fpsOverlay?.setTextColor(color)
+                        }
+                    }, LinearLayout.LayoutParams(0, dp(34), 1f).apply {
+                        leftMargin = dp(3); rightMargin = dp(3)
+                    })
+                }
+                form.addView(colorRow)
                 preferenceRow(
                     "AUTO OPEN GAME",
                     "Buka game terpilih saat tombol BOOST diaktifkan.",
@@ -1641,9 +1701,14 @@ class FloatingPanelService : Service() {
         if (fpsOverlay != null) return
         val view = TextView(this).apply {
             text = "FPS  " + (fpsValue?.text?.toString() ?: "—")
-            textSize = 13f
+            val overlayPrefs = getSharedPreferences("nova_floating_panel", MODE_PRIVATE)
+            textSize = overlayPrefs.getInt("fps_overlay_text_size", 13).coerceIn(10, 34).toFloat()
             typeface = Typeface.DEFAULT_BOLD
-            setTextColor(Color.WHITE)
+            setTextColor(when (overlayPrefs.getString("fps_overlay_color", "WHITE")) {
+                "CYAN" -> Color.rgb(0, 220, 255)
+                "GREEN" -> Color.rgb(100, 255, 130)
+                else -> Color.WHITE
+            })
             setPadding(dp(10), dp(6), dp(10), dp(6))
             background = GradientDrawable().apply {
                 setColor(Color.argb(190, 5, 18, 28))
