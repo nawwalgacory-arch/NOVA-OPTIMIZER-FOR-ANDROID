@@ -69,6 +69,15 @@ class FloatingPanelService : Service() {
         if (!android.provider.Settings.canDrawOverlays(this)) { stopSelf(); return }
         wm = getSystemService(WINDOW_SERVICE) as WindowManager
         buildPanel()
+        val crosshairPrefs = getSharedPreferences("nova_floating_panel", MODE_PRIVATE)
+        if (crosshairPrefs.getBoolean("crosshair_enabled", false)) {
+            updateCrosshairOverlay(
+                true,
+                crosshairPrefs.getString("crosshair_style", "Dot") ?: "Dot",
+                crosshairPrefs.getInt("crosshair_x", 50),
+                crosshairPrefs.getInt("crosshair_y", 50)
+            )
+        }
         handler.post(refresh)
     }
 
