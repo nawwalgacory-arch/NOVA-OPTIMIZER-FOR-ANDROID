@@ -1416,6 +1416,42 @@ class FloatingPanelService : Service() {
             bubbleSizeRow.addView(bubbleSizeSeek, LinearLayout.LayoutParams(0, dp(30), 1f))
             bubbleSizeRow.addView(bubbleSizeLabel, LinearLayout.LayoutParams(dp(42), -2))
             detailsHost.addView(bubbleSizeRow)
+
+            val panelScaleRow = LinearLayout(this@FloatingPanelService).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(dp(3), dp(5), dp(3), dp(2))
+            }
+            val panelScaleLabel = TextView(this@FloatingPanelService).apply {
+                textSize = 10f
+                setTextColor(Color.LTGRAY)
+            }
+            val panelScaleSeek = SeekBar(this@FloatingPanelService).apply {
+                max = 60
+                progress = (panelPrefs.getInt("panel_scale", 100) - 70).coerceIn(0, 60)
+                progressTintList = android.content.res.ColorStateList.valueOf(Color.rgb(0, 175, 255))
+                thumbTintList = android.content.res.ColorStateList.valueOf(Color.WHITE)
+                panelScaleLabel.text = "PANEL SCALE  •  ${progress + 70}%"
+                setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                    override fun onProgressChanged(bar: SeekBar?, value: Int, fromUser: Boolean) {
+                        val scale = value + 70
+                        panelScaleLabel.text = "PANEL SCALE  •  $scale%"
+                        if (fromUser) {
+                            panelPrefs.edit().putInt("panel_scale", scale).apply()
+                            val factor = scale / 100f
+                            card.scaleX = factor
+                            card.scaleY = factor
+                        }
+                    }
+                    override fun onStartTrackingTouch(bar: SeekBar?) {}
+                    override fun onStopTrackingTouch(bar: SeekBar?) {}
+                })
+            }
+            panelScaleRow.addView(panelScaleLabel)
+            panelScaleRow.addView(panelScaleSeek)
+            detailsHost.addView(panelScaleRow)
+            val initialPanelScale = panelPrefs.getInt("panel_scale", 100).coerceIn(70, 130) / 100f
+            card.scaleX = initialPanelScale
+            card.scaleY = initialPanelScale
             applyOpacity(opacity)
 
         }
