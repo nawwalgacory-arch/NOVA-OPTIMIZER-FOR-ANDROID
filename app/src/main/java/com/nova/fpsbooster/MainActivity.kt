@@ -1007,7 +1007,7 @@ class MainActivity : Activity() {
         })
         val storageCard = premiumCard()
         storageCard.addView(label("SISA FILE & FOLDER TIDAK DIPERLUKAN", 15f, Color.WHITE, true))
-        storageCard.addView(label("Periksa sisa file aplikasi yang sudah dihapus, folder kosong, APK lama, unduhan, file besar, foto/video, dan folder yang tidak diperlukan. Item pribadi harus ditinjau dan dipilih sendiri sebelum dihapus. Pilih sendiri item yang ingin dihapus agar file pribadi tidak terhapus tanpa sengaja.", 11f, Color.LTGRAY))
+        storageCard.addView(label("Periksa sisa file aplikasi yang sudah dihapus, folder kosong, APK lama, unduhan, file besar, foto/video, dan folder yang tidak diperlukan. Saat bermain, buka NOVA CLEANER dari Floating Panel agar pemindaian dan pembersihan tampil di panel tanpa kembali ke APK. Item pribadi tetap harus dipilih sendiri sebelum dihapus.", 11f, Color.LTGRAY))
         body.addView(storageCard, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10); bottomMargin = dp(8) })
         body.addView(button("BUKA PEMBERSIHAN PENYIMPANAN ANDROID") {
             try {
