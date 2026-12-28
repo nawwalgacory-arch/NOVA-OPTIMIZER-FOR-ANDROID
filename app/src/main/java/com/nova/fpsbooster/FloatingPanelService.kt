@@ -875,6 +875,8 @@ class FloatingPanelService : Service() {
                                 selected.forEach { item ->
                                     val command = if (item.kind == "FOLDER KOSONG") {
                                         "rmdir -- ${cleanerShellQuote(item.path)}"
+                                    } else if (item.kind == "FOLDER SISA APLIKASI") {
+                                        "rm -r -- ${cleanerShellQuote(item.path)}"
                                     } else {
                                         "rm -- ${cleanerShellQuote(item.path)}"
                                     }
@@ -901,7 +903,7 @@ class FloatingPanelService : Service() {
                 if (!cleanerShizukuReady()) {
                     cleanerResult.text = "Shizuku belum aktif. Aktifkan melalui NOVA Settings."
                 } else {
-                    cleanerResult.text = "Memindai folder kosong, file sementara, backup, log, dan APK lama…"
+                    cleanerResult.text = "Memindai folder kosong, file sementara, APK lama, dan folder Android/data yang tidak cocok dengan aplikasi terpasang…"
                     cleanerItems.removeAllViews()
                     cleanerChecks.clear()
                     cleanerCandidates.clear()
@@ -910,13 +912,13 @@ class FloatingPanelService : Service() {
                         val emptyOutput = runShizukuCommand("for d in /sdcard/Download /sdcard/Documents /sdcard/DCIM /sdcard/Pictures /sdcard/Movies /sdcard/Music; do [ -d \$d ] && find \$d -type d -empty -print 2>/dev/null; done | head -60")
                         val tempOutput = runShizukuCommand("for d in /sdcard/Download /sdcard/Documents /sdcard/DCIM /sdcard/Pictures /sdcard/Movies /sdcard/Music; do [ -d \"\$d\" ] && for pattern in '*.tmp' '*.temp' '*.bak' '*.old' '*.log'; do find \"\$d\" -type f -iname \"\$pattern\" -exec du -k {} + 2>/dev/null; done; done | head -60")
                         val apkOutput = runShizukuCommand("find /sdcard/Download -type f -iname '*.apk' -exec du -k {} + 2>/dev/null | head -30")
+                        val orphanOutput = runShizukuCommand("for d in /sdcard/Android/data/*; do [ -d \"\\$d\" ] || continue; p=$(basename \"\\$d\"); if ! pm path \"\\$p\" >/dev/null 2>&1; then du -sk \"\\$d\" 2>/dev/null; fi; done | head -30")
                         val found = mutableListOf<CleanerCandidate>()
                         emptyOutput.orEmpty().lineSequence().map { it.trim() }
                             .filter { it.startsWith("/sdcard/") && !it.contains("/Android/data/") && !it.contains("/Android/obb/") }
                             .forEach { found.add(CleanerCandidate(it, "FOLDER KOSONG", 0L)) }
                         fun addDuResults(output: String?, kind: String) {
                             output.orEmpty().lineSequence().forEach { line ->
-                                val trimmed = line.trim()
                                 val match = Regex("^(\\d+)\\s+(.+)$").find(line.trim())
                                 if (match != null) {
                                     val size = match.groupValues[1].toLongOrNull() ?: 0L
@@ -930,6 +932,7 @@ class FloatingPanelService : Service() {
                         }
                         addDuResults(tempOutput, "FILE SEMENTARA")
                         addDuResults(apkOutput, "APK LAMA")
+                        addDuResults(orphanOutput, "FOLDER SISA APLIKASI")
                         val unique = found.distinctBy { it.path }.take(100)
                         handler.post {
                             cleanerCandidates.addAll(unique)
@@ -946,7 +949,7 @@ class FloatingPanelService : Service() {
                                 cleanerItems.addView(check)
                             }
                             val totalKb = unique.sumOf { it.sizeKb }
-                            cleanerResult.text = "Ditemukan ${unique.size} item • perkiraan ${totalKb / 1024} MB. Pilih item yang memang tidak diperlukan. Android/data dan data privat aplikasi tidak dipindai."
+                            cleanerResult.text = "Ditemukan ${unique.size} item • perkiraan ${totalKb / 1024} MB. Folder sisa hanya ditandai jika Package Manager tidak menemukan paket terpasang. Akses Android/data bergantung pada versi Android dan izin Shizuku."
                             deleteSelectedButton.visibility = if (unique.isEmpty()) View.GONE else View.VISIBLE
                         }
                     }.start()
