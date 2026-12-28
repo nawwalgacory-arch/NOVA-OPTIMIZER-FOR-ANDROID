@@ -284,6 +284,44 @@ class FloatingPanelService : Service() {
                     "panel_position_locked",
                     false
                 ) { locked -> panelLocked = locked }
+                fun fpsPositionControl(label: String, key: String, fallback: Int) {
+                    val row = LinearLayout(this@FloatingPanelService).apply {
+                        orientation = LinearLayout.VERTICAL
+                        setPadding(dp(8), dp(5), dp(8), dp(5))
+                    }
+                    val valueLabel = TextView(this@FloatingPanelService).apply {
+                        textSize = 10f
+                        setTextColor(Color.WHITE)
+                    }
+                    val seek = SeekBar(this@FloatingPanelService).apply {
+                        max = 100
+                        progress = prefs.getInt(key, fallback).coerceIn(0, 100)
+                        progressTintList = android.content.res.ColorStateList.valueOf(Color.rgb(0, 175, 255))
+                        thumbTintList = android.content.res.ColorStateList.valueOf(Color.WHITE)
+                        valueLabel.text = "$label  •  $progress%"
+                        setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                            override fun onProgressChanged(bar: SeekBar?, value: Int, fromUser: Boolean) {
+                                valueLabel.text = "$label  •  $value%"
+                                if (fromUser) {
+                                    prefs.edit().putInt(key, value).apply()
+                                    fpsOverlayParams?.let { overlayParams ->
+                                        val metrics = resources.displayMetrics
+                                        if (key == "fps_overlay_x") overlayParams.x = (metrics.widthPixels * value / 100f).toInt()
+                                        else overlayParams.y = (metrics.heightPixels * value / 100f).toInt()
+                                        fpsOverlay?.let { view -> try { wm.updateViewLayout(view, overlayParams) } catch (_: Exception) {} }
+                                    }
+                                }
+                            }
+                            override fun onStartTrackingTouch(bar: SeekBar?) {}
+                            override fun onStopTrackingTouch(bar: SeekBar?) {}
+                        })
+                    }
+                    row.addView(valueLabel)
+                    row.addView(seek)
+                    form.addView(row, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(3) })
+                }
+                fpsPositionControl("FPS POSITION X", "fps_overlay_x", 3)
+                fpsPositionControl("FPS POSITION Y", "fps_overlay_y", 4)
                 preferenceRow(
                     "AUTO OPEN GAME",
                     "Buka game terpilih saat tombol BOOST diaktifkan.",
@@ -1621,8 +1659,9 @@ class FloatingPanelService : Service() {
             PixelFormat.TRANSLUCENT
         ).apply {
             gravity = Gravity.BOTTOM or Gravity.START
-            x = dp(12)
-            y = dp(24)
+            val prefs = getSharedPreferences("nova_floating_panel", MODE_PRIVATE)
+            x = (resources.displayMetrics.widthPixels * prefs.getInt("fps_overlay_x", 3).coerceIn(0, 100) / 100f).toInt()
+            y = (resources.displayMetrics.heightPixels * prefs.getInt("fps_overlay_y", 4).coerceIn(0, 100) / 100f).toInt()
         }
         try {
             wm.addView(view, params)
