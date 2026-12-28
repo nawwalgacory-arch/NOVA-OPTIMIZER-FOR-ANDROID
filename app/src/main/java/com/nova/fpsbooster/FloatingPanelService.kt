@@ -875,8 +875,11 @@ class FloatingPanelService : Service() {
                                 selected.forEach { item ->
                                     val command = if (item.kind == "FOLDER KOSONG") {
                                         "rmdir -- ${cleanerShellQuote(item.path)}"
-                                    } else if (item.kind == "FOLDER SISA APLIKASI") {
+                                    } else if (item.kind == "FOLDER SISA APLIKASI" && Regex("^/sdcard/Android/data/[A-Za-z0-9._]+$").matches(item.path)) {
                                         "rm -r -- ${cleanerShellQuote(item.path)}"
+                                    } else if (item.kind == "FOLDER SISA APLIKASI") {
+                                        failures.add(item.path)
+                                        return@forEach
                                     } else {
                                         "rm -- ${cleanerShellQuote(item.path)}"
                                     }
@@ -923,10 +926,12 @@ class FloatingPanelService : Service() {
                                 if (match != null) {
                                     val size = match.groupValues[1].toLongOrNull() ?: 0L
                                     val file = match.groupValues[2].trim()
-                                    if (file.startsWith("/sdcard/") && !file.contains("/Android/data/") &&
-                                        !file.contains("/Android/obb/") && file.isNotBlank()) {
-                                        found.add(CleanerCandidate(file, kind, size))
+                                    val allowedPath = if (kind == "FOLDER SISA APLIKASI") {
+                                        Regex("^/sdcard/Android/data/[A-Za-z0-9._]+$").matches(file)
+                                    } else {
+                                        file.startsWith("/sdcard/") && !file.contains("/Android/data/") && !file.contains("/Android/obb/")
                                     }
+                                    if (allowedPath && file.isNotBlank()) found.add(CleanerCandidate(file, kind, size))
                                 }
                             }
                         }
