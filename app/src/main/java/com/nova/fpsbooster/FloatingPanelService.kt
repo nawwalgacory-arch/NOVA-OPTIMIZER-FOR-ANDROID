@@ -998,6 +998,60 @@ class FloatingPanelService : Service() {
             metricBlocks["CPU"]?.let { addMetricVisibilityControl("SHOW CPU", "hud_show_cpu", true, it) }
             metricBlocks["RAM"]?.let { addMetricVisibilityControl("SHOW RAM", "hud_show_ram", true, it) }
 
+            fun monitoringColor(name: String): Int = when (name) {
+                "CYAN" -> Color.rgb(70, 220, 255)
+                "GREEN" -> Color.rgb(100, 255, 130)
+                else -> Color.WHITE
+            }
+            fun addMetricColorControl(label: String, key: String, defaultColor: String, target: TextView) {
+                val row = LinearLayout(this@FloatingPanelService).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    gravity = Gravity.CENTER_VERTICAL
+                    setPadding(dp(3), dp(1), dp(3), dp(1))
+                }
+                row.addView(TextView(this@FloatingPanelService).apply {
+                    text = "$label COLOR"
+                    textSize = 8f
+                    typeface = Typeface.DEFAULT_BOLD
+                    setTextColor(Color.rgb(150, 185, 205))
+                }, LinearLayout.LayoutParams(0, -2, 1f))
+                val selected = panelPrefs.getString(key, defaultColor) ?: defaultColor
+                listOf("WHITE", "CYAN", "GREEN").forEach { colorName ->
+                    row.addView(Button(this@FloatingPanelService).apply {
+                        text = colorName
+                        isAllCaps = false
+                        textSize = 7f
+                        setPadding(dp(3), 0, dp(3), 0)
+                        setTextColor(monitoringColor(colorName))
+                        background = GradientDrawable().apply {
+                            setColor(if (selected == colorName) Color.rgb(19, 55, 76) else Color.rgb(8, 24, 38))
+                            cornerRadius = dp(5).toFloat()
+                            setStroke(dp(1), if (selected == colorName) Color.rgb(0, 190, 225) else Color.rgb(35, 75, 95))
+                        }
+                        setOnClickListener {
+                            panelPrefs.edit().putString(key, colorName).apply()
+                            target.setTextColor(monitoringColor(colorName))
+                            for (index in 0 until row.childCount) {
+                                val child = row.getChildAt(index)
+                                if (child is Button) {
+                                    val active = child.text.toString() == colorName
+                                    child.background = GradientDrawable().apply {
+                                        setColor(if (active) Color.rgb(19, 55, 76) else Color.rgb(8, 24, 38))
+                                        cornerRadius = dp(5).toFloat()
+                                        setStroke(dp(1), if (active) Color.rgb(0, 190, 225) else Color.rgb(35, 75, 95))
+                                    }
+                                }
+                            }
+                        }
+                    }, LinearLayout.LayoutParams(0, dp(29), 1f).apply { leftMargin = dp(2) })
+                }
+                target.setTextColor(monitoringColor(selected))
+                telemetryCard.addView(row)
+            }
+            fpsValue?.let { addMetricColorControl("FPS", "hud_fps_color", "CYAN", it) }
+            cpuValue?.let { addMetricColorControl("CPU", "hud_cpu_color", "WHITE", it) }
+            ramValue?.let { addMetricColorControl("RAM", "hud_ram_color", "WHITE", it) }
+
             val refreshOptions = intArrayOf(1000, 2000, 3000, 5000)
             val refreshTitle = TextView(this@FloatingPanelService).apply {
                 textSize = 9f
