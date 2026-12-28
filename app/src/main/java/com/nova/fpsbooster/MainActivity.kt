@@ -1397,14 +1397,6 @@ class MainActivity : Activity() {
         showDashboard()
     }
 
-    private fun showSupportLockedNotice() {
-        android.app.AlertDialog.Builder(this)
-            .setTitle("Fitur Terkunci")
-            .setMessage("ADVANCED OPTIMIZE tersedia untuk semua pengguna.")
-            .setPositiveButton("MENGERTI", null)
-            .show()
-    }
-
     private fun showSupportOptimizer() {
         renderSupportOptimizer()
     }
