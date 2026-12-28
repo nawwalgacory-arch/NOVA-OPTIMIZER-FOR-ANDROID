@@ -117,12 +117,15 @@ class FloatingPanelService : Service() {
             elevation = dp(6).toFloat()
         }
 
-        var opacity = 80
-        var lastVisibleOpacity = 80
+        val panelPrefs = getSharedPreferences("nova_floating_panel", MODE_PRIVATE)
+        var opacity = panelPrefs.getInt("panel_opacity", 80).coerceIn(0, 100)
+        var lastVisibleOpacity = panelPrefs.getInt("panel_last_visible_opacity", 80).coerceIn(1, 100)
         lateinit var card: LinearLayout
         fun applyOpacity(value: Int) {
             opacity = value.coerceIn(0, 100)
             if (opacity > 0) lastVisibleOpacity = opacity
+            panelPrefs.edit().putInt("panel_opacity", opacity)
+                .putInt("panel_last_visible_opacity", lastVisibleOpacity).apply()
             val alpha = opacity / 100f
             card.alpha = alpha
             bubble.alpha = alpha
@@ -663,7 +666,7 @@ class FloatingPanelService : Service() {
             }
             val opacitySeek = SeekBar(this@FloatingPanelService).apply {
                 max = 100
-                progress = 80
+                progress = opacity
                 progressTintList = android.content.res.ColorStateList.valueOf(Color.rgb(0, 175, 255))
                 thumbTintList = android.content.res.ColorStateList.valueOf(Color.WHITE)
                 setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
@@ -681,13 +684,54 @@ class FloatingPanelService : Service() {
             opacityRow.addView(opacityLabel, LinearLayout.LayoutParams(dp(38), -2))
             addView(opacityRow)
 
+            val bubbleSizeRow = LinearLayout(this@FloatingPanelService).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(dp(3), dp(2), dp(3), dp(2))
+                addView(TextView(this@FloatingPanelService).apply {
+                    text = "BUBBLE SIZE"
+                    textSize = 10f
+                    setTextColor(Color.LTGRAY)
+                }, LinearLayout.LayoutParams(dp(88), -2))
+            }
+            val bubbleSizeLabel = TextView(this@FloatingPanelService).apply {
+                textSize = 10f
+                setTextColor(Color.WHITE)
+                gravity = Gravity.CENTER
+            }
+            val bubbleSizeSeek = SeekBar(this@FloatingPanelService).apply {
+                max = 56
+                progress = (panelPrefs.getInt("bubble_size", 48) - 32).coerceIn(0, 56)
+                progressTintList = android.content.res.ColorStateList.valueOf(Color.rgb(0, 175, 255))
+                thumbTintList = android.content.res.ColorStateList.valueOf(Color.WHITE)
+                bubbleSizeLabel.text = "${progress + 32}dp"
+                setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                    override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
+                        val size = progress + 32
+                        bubbleSizeLabel.text = "${size}dp"
+                        if (fromUser) {
+                            panelPrefs.edit().putInt("bubble_size", size).apply()
+                            bubble.layoutParams = (bubble.layoutParams ?: LinearLayout.LayoutParams(dp(size), dp(size))).apply {
+                                width = dp(size); height = dp(size)
+                            }
+                            bubble.requestLayout()
+                        }
+                    }
+                    override fun onStartTrackingTouch(seekBar: SeekBar?) {}
+                    override fun onStopTrackingTouch(seekBar: SeekBar?) {}
+                })
+            }
+            bubbleSizeRow.addView(bubbleSizeSeek, LinearLayout.LayoutParams(0, dp(30), 1f))
+            bubbleSizeRow.addView(bubbleSizeLabel, LinearLayout.LayoutParams(dp(42), -2))
+            addView(bubbleSizeRow)
 
         }
 
         card.visibility = View.GONE
         val container = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            addView(bubble, LinearLayout.LayoutParams(dp(48), dp(48)))
+            val bubbleSize = panelPrefs.getInt("bubble_size", 48).coerceIn(32, 88)
+            addView(bubble, LinearLayout.LayoutParams(dp(bubbleSize), dp(bubbleSize)))
             addView(card, LinearLayout.LayoutParams(dp(330), -2).apply { topMargin = dp(6) })
         }
         val params = WindowManager.LayoutParams(
