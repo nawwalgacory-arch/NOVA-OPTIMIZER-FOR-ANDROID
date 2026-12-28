@@ -492,6 +492,7 @@ class MainActivity : Activity() {
         addNavButton(navItems, "OPTIMIZE") { showOptimizerPage() }
         addNavButton(navItems, "ADVANCED OPTIMIZE") { showSupportOptimizer() }
         addNavButton(navItems, "NOVA CLEANER") { showCleanerPage() }
+        addNavButton(navItems, "OVERLAY") { showOverlayPage() }
         addNavButton(navItems, "SETTINGS") { showSettingsPage() }
         val navScroll = ScrollView(this).apply {
             isFillViewport = false
@@ -801,6 +802,113 @@ class MainActivity : Activity() {
         body.addView(columns, LinearLayout.LayoutParams(-1, -2))
         val about = premiumCard().apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; addView(label("ⓘ", 34f, cyan, true), LinearLayout.LayoutParams(dp(58), -2)); val details = LinearLayout(this@MainActivity).apply { orientation = LinearLayout.VERTICAL; addView(label("About NOVA FPS BOOSTER", 15f, Color.WHITE, true)); addView(label("Version: ${BuildConfig.VERSION_NAME}", 11f, Color.LTGRAY)); addView(label("Developer: NOVA", 11f, Color.LTGRAY)); addView(label("NOVA FPS BOOSTER for Android", 10f, Color.LTGRAY)) }; addView(details, LinearLayout.LayoutParams(0, -2, 1f)); addView(button("CHECK UPDATE") { Toast.makeText(this@MainActivity, "Update check is not configured yet.", Toast.LENGTH_LONG).show() }) }
         body.addView(about, LinearLayout.LayoutParams(-1, dp(100)).apply { topMargin = dp(2) })
+    }
+
+    private fun showOverlayPage() {
+        val prefs = getSharedPreferences("nova_talking_overlay", MODE_PRIVATE)
+        val body = createSectionPage("NOVA TALKING OVERLAY", "Avatar anime untuk browser source aplikasi live.")
+        val content = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(0, dp(5), 0, dp(12))
+        }
+        var character = prefs.getString("character", "boy") ?: "boy"
+        var backgroundMode = prefs.getString("background_mode", "transparent") ?: "transparent"
+        var backgroundColor = prefs.getString("background_color_hex", "#09243A") ?: "#09243A"
+        var galleryChosen = prefs.getString("gallery_uri", null) != null
+
+        content.addView(premiumCard().apply {
+            addView(sectionCaption("NOVA AVATAR SYSTEM"))
+            addView(label("TALKING CHARACTER", 22f, Color.WHITE, true))
+            addView(label("Hanya wajah dan leher. Mata berkedip acak, mulut bereaksi terhadap suara, tanpa gerakan tubuh.", 12f, Color.LTGRAY))
+            addView(label("3 KARAKTER • 3 BACKGROUND MODE", 10f, cyan, true))
+        }, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(10) })
+
+        content.addView(label("PILIH KARAKTER", 12f, cyan, true))
+        val characterRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        val characterNames = listOf("boy" to "COWOK", "girl" to "CEWEK", "panda" to "PANDA")
+        fun refreshCharacters() {
+            characterRow.removeAllViews()
+            characterNames.forEach { item ->
+                characterRow.addView(button((if (character == item.first) "✓ " else "") + item.second) {
+                    character = item.first
+                    prefs.edit().putString("character", character).apply()
+                    refreshCharacters()
+                }, LinearLayout.LayoutParams(0, dp(48), 1f).apply { marginEnd = dp(5) })
+            }
+        }
+        refreshCharacters()
+        content.addView(characterRow)
+
+        content.addView(label("BACKGROUND", 12f, cyan, true))
+        val backgroundRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        fun refreshBackgrounds() {
+            backgroundRow.removeAllViews()
+            listOf("gallery" to "GALERI", "color" to "WARNA", "transparent" to "TRANSPARAN").forEach { item ->
+                backgroundRow.addView(button((if (backgroundMode == item.first) "✓ " else "") + item.second) {
+                    backgroundMode = item.first
+                    prefs.edit().putString("background_mode", backgroundMode).apply()
+                    if (backgroundMode == "gallery") {
+                        val pick = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                            addCategory(Intent.CATEGORY_OPENABLE)
+                            type = "image/*"
+                        }
+                        try { startActivityForResult(pick, 7411) } catch (_: Exception) {
+                            Toast.makeText(this@MainActivity, "Galeri tidak tersedia.", Toast.LENGTH_LONG).show()
+                        }
+                    } else if (backgroundMode == "color") {
+                        val names = arrayOf("Biru NOVA", "Hitam", "Putih", "Cyan", "Ungu")
+                        val values = arrayOf("#09243A", "#000000", "#FFFFFF", "#00D5F5", "#5F2DA0")
+                        AlertDialog.Builder(this@MainActivity).setTitle("PILIH WARNA")
+                            .setItems(names) { _, index ->
+                                backgroundColor = values[index]
+                                prefs.edit().putString("background_color_hex", backgroundColor).apply()
+                            }.show()
+                    }
+                    refreshBackgrounds()
+                }, LinearLayout.LayoutParams(0, dp(48), 1f).apply { marginEnd = dp(5) })
+            }
+        }
+        refreshBackgrounds()
+        content.addView(backgroundRow)
+        content.addView(label("Mode galeri menyimpan gambar di perangkat. Agar gambar ikut tampil lewat URL publik, tahap berikutnya perlu layanan upload/storage; file lokal tidak otomatis bisa dibaca aplikasi live.", 11f, Color.LTGRAY))
+
+        val urlValue = label("", 12f, Color.WHITE)
+        fun overlayUrl(): String {
+            val base = "https://nawwalgacory-arch.github.io/NOVA-OPTIMIZER-FOR-ANDROID/overlay/"
+            return android.net.Uri.parse(base).buildUpon()
+                .appendQueryParameter("character", character)
+                .appendQueryParameter("bg", if (backgroundMode == "gallery") "transparent" else backgroundMode)
+                .appendQueryParameter("color", backgroundColor)
+                .build().toString()
+        }
+        val urlCard = premiumCard().apply {
+            addView(label("URL UNTUK APK LIVE / BROWSER SOURCE", 16f, Color.WHITE, true))
+            addView(urlValue)
+            addView(button("SALIN URL OVERLAY") {
+                val link = overlayUrl()
+                val clipboard = getSystemService(CLIPBOARD_SERVICE) as ClipboardManager
+                clipboard.setPrimaryClip(ClipData.newPlainText("NOVA Talking Overlay URL", link))
+                Toast.makeText(this@MainActivity, "URL overlay disalin.", Toast.LENGTH_SHORT).show()
+            })
+            addView(label("Catatan: link akan aktif setelah GitHub Pages berhasil dipublikasikan. Animasi suara meminta izin mikrofon dari halaman browser.", 10f, Color.LTGRAY))
+        }
+        content.addView(urlCard, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(12); bottomMargin = dp(10) })
+        urlValue.text = overlayUrl()
+        content.addView(button("KEMBALI") { showDashboard() })
+        body.addView(ScrollView(this).apply { isFillViewport = true; addView(content) },
+            LinearLayout.LayoutParams(-1, 0, 1f))
+    }
+
+    @Deprecated("Deprecated in Android")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == 7411 && resultCode == RESULT_OK) {
+            val uri = data?.data ?: return
+            try { contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) } catch (_: Exception) { }
+            getSharedPreferences("nova_talking_overlay", MODE_PRIVATE).edit().putString("gallery_uri", uri.toString()).apply()
+            Toast.makeText(this, "Gambar latar tersimpan di perangkat. Untuk URL publik perlu upload ke storage NOVA.", Toast.LENGTH_LONG).show()
+            showOverlayPage()
+        }
     }
 
     private fun showCleanerPage() {
