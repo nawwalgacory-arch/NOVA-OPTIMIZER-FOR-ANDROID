@@ -1195,6 +1195,8 @@ class MainActivity : Activity() {
                 name + if (isGame) "  • GAME" else "  • APP"
             gameList.addView(button(title) {
                 selectedPackage = app.packageName
+                homeFpsHistory.clear()
+                homeFpsGraph?.setFpsSamples(emptyList())
                 status.text = "Selected: $name"
                 if (getSharedPreferences("nova_ui_preferences", MODE_PRIVATE).getBoolean("floating_panel_enabled", false)) {
                     startFloatingPanel("BELUM BOOST")
