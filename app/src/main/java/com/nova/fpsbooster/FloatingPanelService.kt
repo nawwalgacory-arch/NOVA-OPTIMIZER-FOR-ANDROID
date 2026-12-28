@@ -640,6 +640,15 @@ class FloatingPanelService : Service() {
                         updateCrosshairOverlay(enabled.isChecked, selectedStyle, x, y)
                     }.create())
             }
+            val landscapePanel = resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
+            val contentRow = LinearLayout(this@FloatingPanelService).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.TOP
+            }
+            val detailsColumn = LinearLayout(this@FloatingPanelService).apply {
+                orientation = LinearLayout.VERTICAL
+            }
+            val detailsHost: LinearLayout = if (landscapePanel) detailsColumn else this
             val commandGrid = GridLayout(this@FloatingPanelService).apply {
                 columnCount = 1
                 rowCount = 8
@@ -667,11 +676,22 @@ class FloatingPanelService : Service() {
                     setMargins(0, dp(2), 0, dp(2))
                 })
             }
-            addView(ScrollView(this@FloatingPanelService).apply {
+            val commandScroll = ScrollView(this@FloatingPanelService).apply {
                 isFillViewport = false
                 isVerticalScrollBarEnabled = false
                 addView(commandGrid, android.widget.FrameLayout.LayoutParams(-1, -2))
-            }, LinearLayout.LayoutParams(-1, dp(150)))
+            }
+            if (landscapePanel) {
+                contentRow.addView(commandScroll, LinearLayout.LayoutParams(dp(150), dp(440)))
+                contentRow.addView(ScrollView(this@FloatingPanelService).apply {
+                    isFillViewport = false
+                    isVerticalScrollBarEnabled = false
+                    addView(detailsColumn, android.widget.FrameLayout.LayoutParams(-1, -2))
+                }, LinearLayout.LayoutParams(dp(300), dp(440)).apply { leftMargin = dp(7) })
+                addView(contentRow)
+            } else {
+                addView(commandScroll, LinearLayout.LayoutParams(-1, dp(150)))
+            }
 
             val boostPrefs = getSharedPreferences("nova_floating_panel", MODE_PRIVATE)
             var boostEnabled = boostPrefs.getBoolean("boost_enabled", false)
@@ -699,9 +719,9 @@ class FloatingPanelService : Service() {
                     }
                 }
             }
-            addView(boostButton, LinearLayout.LayoutParams(-1, dp(42)).apply { topMargin = dp(5) })
+            detailsHost.addView(boostButton, LinearLayout.LayoutParams(-1, dp(42)).apply { topMargin = dp(5) })
 
-            addView(TextView(this@FloatingPanelService).apply {
+            detailsHost.addView(TextView(this@FloatingPanelService).apply {
                 text = "MONITORING INFO"
                 textSize = 10f
                 typeface = Typeface.DEFAULT_BOLD
@@ -743,7 +763,7 @@ class FloatingPanelService : Service() {
             fpsValue = tile("FPS", "MENGUKUR…")
             cpuValue = tile("CPU", "MEMBACA…")
             ramValue = tile("RAM", "MEMBACA…")
-            addView(grid)
+            detailsHost.addView(grid)
 
             val clockRow = LinearLayout(this@FloatingPanelService).apply {
                 orientation = LinearLayout.HORIZONTAL
@@ -762,7 +782,7 @@ class FloatingPanelService : Service() {
                 }
                 addView(clockValue)
             }
-            addView(clockRow)
+            detailsHost.addView(clockRow)
             val batteryRow = LinearLayout(this@FloatingPanelService).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
@@ -780,7 +800,7 @@ class FloatingPanelService : Service() {
                 setTextColor(Color.rgb(90, 235, 105))
             }
             batteryRow.addView(batteryValue)
-            addView(batteryRow)
+            detailsHost.addView(batteryRow)
 
             val cleanerRow = LinearLayout(this@FloatingPanelService).apply {
                 orientation = LinearLayout.HORIZONTAL
@@ -855,7 +875,7 @@ class FloatingPanelService : Service() {
                     }
                 })
             }
-            addView(cleanerRow)
+            detailsHost.addView(cleanerRow)
 
             val boostStatusRow = LinearLayout(this@FloatingPanelService).apply {
                 orientation = LinearLayout.HORIZONTAL
@@ -874,7 +894,7 @@ class FloatingPanelService : Service() {
                 }
                 addView(boostStatusValue)
             }
-            addView(boostStatusRow)
+            detailsHost.addView(boostStatusRow)
 
             // DRAG FIRE is a saved user profile/level control; it does not inject input into games.
             val dragPrefs = getSharedPreferences("nova_floating_panel", MODE_PRIVATE)
@@ -886,7 +906,7 @@ class FloatingPanelService : Service() {
                 setTextColor(Color.rgb(0, 190, 255))
                 setPadding(dp(4), dp(7), dp(4), dp(3))
             }
-            addView(dragFireTitle)
+            detailsHost.addView(dragFireTitle)
 
             val dragModeRow = LinearLayout(this@FloatingPanelService).apply {
                 orientation = LinearLayout.HORIZONTAL
@@ -923,7 +943,7 @@ class FloatingPanelService : Service() {
                 })
             }
             renderDragModeSelection()
-            addView(dragModeRow)
+            detailsHost.addView(dragModeRow)
 
             val dragValueRow = LinearLayout(this@FloatingPanelService).apply {
                 orientation = LinearLayout.HORIZONTAL
@@ -942,7 +962,7 @@ class FloatingPanelService : Service() {
                 gravity = Gravity.CENTER
             }
             dragValueRow.addView(dragValueLabel, LinearLayout.LayoutParams(dp(38), -2))
-            addView(dragValueRow)
+            detailsHost.addView(dragValueRow)
 
             val dragLevelSeek = SeekBar(this@FloatingPanelService).apply {
                 max = 99
@@ -960,7 +980,7 @@ class FloatingPanelService : Service() {
                     override fun onStopTrackingTouch(seekBar: SeekBar?) {}
                 })
             }
-            addView(dragLevelSeek, LinearLayout.LayoutParams(-1, dp(30)).apply {
+            detailsHost.addView(dragLevelSeek, LinearLayout.LayoutParams(-1, dp(30)).apply {
                 leftMargin = dp(2); rightMargin = dp(2); bottomMargin = dp(3)
             })
 
@@ -987,7 +1007,7 @@ class FloatingPanelService : Service() {
                     }
                 }, LinearLayout.LayoutParams(dp(58), dp(32)))
             }
-            addView(fpsDisplayRow)
+            detailsHost.addView(fpsDisplayRow)
 
             val opacityRow = LinearLayout(this@FloatingPanelService).apply {
                 orientation = LinearLayout.HORIZONTAL
@@ -1029,8 +1049,8 @@ class FloatingPanelService : Service() {
                 leftMargin = dp(7); rightMargin = dp(5)
             })
             opacityRow.addView(opacityLabel, LinearLayout.LayoutParams(dp(38), -2))
-            addView(opacityRow)
-            addView(TextView(this@FloatingPanelService).apply {
+            detailsHost.addView(opacityRow)
+            detailsHost.addView(TextView(this@FloatingPanelService).apply {
                 text = "0% menyembunyikan panel • ketuk logo NOVA untuk membuka kembali"
                 textSize = 9f
                 setTextColor(Color.LTGRAY)
@@ -1076,7 +1096,7 @@ class FloatingPanelService : Service() {
             }
             bubbleSizeRow.addView(bubbleSizeSeek, LinearLayout.LayoutParams(0, dp(30), 1f))
             bubbleSizeRow.addView(bubbleSizeLabel, LinearLayout.LayoutParams(dp(42), -2))
-            addView(bubbleSizeRow)
+            detailsHost.addView(bubbleSizeRow)
             applyOpacity(opacity)
 
         }
@@ -1086,7 +1106,9 @@ class FloatingPanelService : Service() {
             orientation = LinearLayout.VERTICAL
             val bubbleSize = panelPrefs.getInt("bubble_size", 48).coerceIn(32, 88)
             addView(bubble, LinearLayout.LayoutParams(dp(bubbleSize), dp(bubbleSize)))
-            addView(card, LinearLayout.LayoutParams(dp(330), -2).apply { topMargin = dp(6) })
+            val panelWidth = if (resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE)
+                (resources.configuration.screenWidthDp - 24).coerceIn(450, 520) else 330
+            addView(card, LinearLayout.LayoutParams(dp(panelWidth), -2).apply { topMargin = dp(6) })
         }
         val params = WindowManager.LayoutParams(
             WindowManager.LayoutParams.WRAP_CONTENT, WindowManager.LayoutParams.WRAP_CONTENT,
