@@ -1452,6 +1452,53 @@ class FloatingPanelService : Service() {
             val initialPanelScale = panelPrefs.getInt("panel_scale", 100).coerceIn(70, 130) / 100f
             card.scaleX = initialPanelScale
             card.scaleY = initialPanelScale
+
+            // Width changes the measured layout; height is a minimum so content is never clipped.
+            fun addPanelDimensionControl(label: String, key: String, min: Int, max: Int, fallback: Int, onValue: (Int) -> Unit) {
+                val dimensionLabel = TextView(this@FloatingPanelService).apply {
+                    textSize = 10f
+                    setTextColor(Color.LTGRAY)
+                    setPadding(dp(3), dp(5), dp(3), 0)
+                }
+                val dimensionSeek = SeekBar(this@FloatingPanelService).apply {
+                    this.max = max - min
+                    progress = (panelPrefs.getInt(key, fallback).coerceIn(min, max) - min)
+                    progressTintList = android.content.res.ColorStateList.valueOf(Color.rgb(0, 175, 255))
+                    thumbTintList = android.content.res.ColorStateList.valueOf(Color.WHITE)
+                    dimensionLabel.text = "${label}  •  ${progress + min}dp"
+                    setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                        override fun onProgressChanged(bar: SeekBar?, value: Int, fromUser: Boolean) {
+                            val dimension = value + min
+                            dimensionLabel.text = "${label}  •  ${dimension}dp"
+                            if (fromUser) {
+                                panelPrefs.edit().putInt(key, dimension).apply()
+                                onValue(dimension)
+                            }
+                        }
+                        override fun onStartTrackingTouch(bar: SeekBar?) {}
+                        override fun onStopTrackingTouch(bar: SeekBar?) {}
+                    })
+                }
+                detailsHost.addView(dimensionLabel)
+                detailsHost.addView(dimensionSeek, LinearLayout.LayoutParams(-1, dp(30)))
+            }
+            val screenWidthDp = resources.configuration.screenWidthDp
+            val widthMin = 260
+            val widthMax = minOf(520, (screenWidthDp - 24).coerceAtLeast(widthMin))
+            addPanelDimensionControl("PANEL WIDTH", "panel_width_dp", widthMin, widthMax,
+                if (resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE)
+                    (screenWidthDp - 24).coerceIn(widthMin, widthMax) else 330) { width ->
+                card.layoutParams?.let { lp ->
+                    lp.width = dp(width)
+                    card.layoutParams = lp
+                }
+                card.requestLayout()
+            }
+            addPanelDimensionControl("PANEL MIN HEIGHT", "panel_min_height_dp", 240, 700, 300) { height ->
+                card.minimumHeight = dp(height)
+                card.requestLayout()
+            }
+            card.minimumHeight = dp(panelPrefs.getInt("panel_min_height_dp", 300).coerceIn(240, 700))
             applyOpacity(opacity)
 
         }
@@ -1461,8 +1508,12 @@ class FloatingPanelService : Service() {
             orientation = LinearLayout.VERTICAL
             val bubbleSize = panelPrefs.getInt("bubble_size", 48).coerceIn(32, 88)
             addView(bubble, LinearLayout.LayoutParams(dp(bubbleSize), dp(bubbleSize)))
-            val panelWidth = if (resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE)
-                (resources.configuration.screenWidthDp - 24).coerceIn(450, 520) else 330
+            val screenWidthDp = resources.configuration.screenWidthDp
+            val maxPanelWidth = minOf(520, (screenWidthDp - 24).coerceAtLeast(260))
+            val panelWidth = panelPrefs.getInt("panel_width_dp",
+                if (resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE)
+                    (screenWidthDp - 24).coerceIn(260, maxPanelWidth) else 330
+            ).coerceIn(260, maxPanelWidth)
             addView(card, LinearLayout.LayoutParams(dp(panelWidth), -2).apply { topMargin = dp(6) })
         }
         val params = WindowManager.LayoutParams(
