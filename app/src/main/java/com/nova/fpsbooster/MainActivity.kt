@@ -71,7 +71,7 @@ class MainActivity : Activity() {
                     try {
                         val cpu = readCpuUsagePercent()
                         // Keep the dashboard FPS monitor active in NOVA when no game is selected.
-                        val fpsTarget = selectedPackage ?: packageName
+                        val fpsTarget = packageName
                         val fps = readGameFpsForDashboard(fpsTarget)
                         homeMetricHandler.post {
                             if (dashboardVisible && !isFinishing) {
@@ -465,8 +465,34 @@ class MainActivity : Activity() {
         "SHIZUKU TIDAK TERSEDIA"
     }
 
+    // Real-frame fallback for Android builds that do not expose SurfaceFlinger latency.
+    private fun readDashboardGfxInfoFps(packageName: String): Int? {
+        val output = readDashboardShell("dumpsys gfxinfo '$packageName' framestats") ?: return null
+        val lines = output.lineSequence().toList()
+        val headerIndex = lines.indexOfFirst { it.startsWith("Flags,") || (it.contains("FrameCompleted") && it.contains("IntendedVsync")) }
+        if (headerIndex < 0) return null
+        val header = lines[headerIndex].split(',').map { it.trim().trim('"') }
+        val completedIndex = header.indexOfFirst { it.equals("FrameCompleted", ignoreCase = true) }
+        if (completedIndex < 0) return null
+        val timestamps = lines.drop(headerIndex + 1).mapNotNull { line ->
+            val columns = line.split(',')
+            if (columns.size <= completedIndex) return@mapNotNull null
+            columns[completedIndex].trim().trim('"').toLongOrNull()?.takeIf { it > 0L }
+        }.distinct().sorted().takeLast(90)
+        if (timestamps.size < 2) return null
+        val newest = timestamps.last()
+        val age = System.nanoTime() - newest
+        if (age < 0L || age > java.util.concurrent.TimeUnit.SECONDS.toNanos(3)) return null
+        val recent = timestamps.takeLast(60)
+        val elapsed = recent.last() - recent.first()
+        if (elapsed <= 0L) return null
+        val fps = (((recent.size - 1) * 1_000_000_000.0) / elapsed).toInt()
+        return fps.takeIf { it in 1..240 }
+    }
+
     private fun readGameFpsForDashboard(packageName: String): Int? {
         if (!shizukuIsOn()) return null
+        readDashboardGfxInfoFps(packageName)?.let { return it }
         // Inspect multiple matching layers. On some Android builds the first package
         // match is only a container/helper layer and does not contain presented frames.
         val layers = readDashboardShell("dumpsys SurfaceFlinger --list")?.lineSequence()
