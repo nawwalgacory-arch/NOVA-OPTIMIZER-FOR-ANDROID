@@ -421,13 +421,25 @@ class MainActivity : Activity() {
             method.isAccessible = true
             method.invoke(null, arrayOf("sh", "-c", command), null, null)
         } catch (_: Exception) { return null } ?: return null
+        val commandFinished = java.util.concurrent.atomic.AtomicBoolean(false)
+        val watchdog = Thread {
+            try { Thread.sleep(10_000L) } catch (_: InterruptedException) { return@Thread }
+            if (commandFinished.compareAndSet(false, true)) {
+                try { remote.javaClass.getMethod("destroy").invoke(remote) } catch (_: Exception) { }
+            }
+        }.apply { isDaemon = true; name = "NOVA-Shizuku-watchdog" }
+        watchdog.start()
         return try {
             val input = remote.javaClass.getMethod("getInputStream").invoke(remote) as java.io.InputStream
             val output = input.bufferedReader().use { it.readText() }
             val exit = remote.javaClass.getMethod("waitFor").invoke(remote) as Int
             if (exit == 0) output else null
         } catch (_: Exception) { null }
-        finally { try { remote.javaClass.getMethod("destroy").invoke(remote) } catch (_: Exception) { } }
+        finally {
+            commandFinished.set(true)
+            watchdog.interrupt()
+            try { remote.javaClass.getMethod("destroy").invoke(remote) } catch (_: Exception) { }
+        }
     }
 
     private fun dashboardFpsUnavailableStatus(packageName: String): String = try {
