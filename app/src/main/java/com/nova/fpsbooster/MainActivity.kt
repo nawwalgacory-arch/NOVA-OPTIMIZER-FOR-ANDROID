@@ -122,19 +122,12 @@ class MainActivity : Activity() {
     }
 
     override fun onPause() {
-        sessionHandler.removeCallbacks(sessionCheck)
         super.onPause()
     }
 
     private fun verifyUserAccess(onValid: () -> Unit) {
         // Semua edisi kini menggunakan akses terbuka tanpa License Key.
         onValid()
-    }
-
-    private fun showLicenseActivation(expectedTier: String, notice: String = "") {
-        // Legacy entry point retained for compatibility. Universal APK has no key-login screen.
-        Toast.makeText(this, "Akses NOVA terbuka untuk semua pengguna.", Toast.LENGTH_SHORT).show()
-        if (expectedTier == "SUPPORT") showDashboard() else showDashboard()
     }
 
     private fun shizukuIsOn(): Boolean = try {
