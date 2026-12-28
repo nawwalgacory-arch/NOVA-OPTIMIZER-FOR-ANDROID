@@ -847,7 +847,7 @@ class FloatingPanelService : Service() {
                 } else {
                     cleanerResult.text = "Memindai folder kosong pada Download, Documents, DCIM, Pictures, Movies, dan Music…"
                     Thread {
-                        val scan = runShizukuCommand("for d in /sdcard/Download /sdcard/Documents /sdcard/DCIM /sdcard/Pictures /sdcard/Movies /sdcard/Music; do [ -d \\$d ] && find \\$d -type d -empty -print 2>/dev/null; done | head -80")
+                        val scan = runShizukuCommand("for d in /sdcard/Download /sdcard/Documents /sdcard/DCIM /sdcard/Pictures /sdcard/Movies /sdcard/Music; do [ -d \$d ] && find \$d -type d -empty -print 2>/dev/null; done | head -80")
                         handler.post {
                             val paths = scan.orEmpty().lineSequence()
                                 .filter { it.startsWith("/sdcard/") && !it.contains("/Android/data/") && !it.contains("/Android/obb/") }
