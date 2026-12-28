@@ -769,7 +769,7 @@ class FloatingPanelService : Service() {
 
             // DRAG FIRE is a saved user profile/level control; it does not inject input into games.
             val dragPrefs = getSharedPreferences("nova_floating_panel", MODE_PRIVATE)
-            var selectedDragMode = dragPrefs.getString("drag_fire_mode", "SMOOTH") ?: "SMOOTH"
+            var selectedDragMode = dragPrefs.getString("drag_fire_mode", "SMOOTH")?.let { if (it == "EASY") "HIGH" else it } ?: "SMOOTH"
             val dragFireTitle = TextView(this@FloatingPanelService).apply {
                 text = "DRAG FIRE"
                 textSize = 11f
@@ -795,7 +795,7 @@ class FloatingPanelService : Service() {
                     }
                 }
             }
-            listOf("LOW", "SMOOTH", "EASY").forEach { mode ->
+            listOf("LOW", "SMOOTH", "HIGH").forEach { mode ->
                 val modeButton = TextView(this@FloatingPanelService).apply {
                     text = mode
                     textSize = 10f
