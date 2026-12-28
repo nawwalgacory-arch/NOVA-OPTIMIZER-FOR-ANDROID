@@ -1993,6 +1993,16 @@ class FloatingPanelService : Service() {
             }
         }.apply { isDaemon = true; name = "NOVA-Shizuku-watchdog" }
         watchdog.start()
+        // Drain stderr concurrently so a verbose vendor shell command cannot block
+        // the remote process while the caller is reading stdout.
+        val stderrDrain = Thread {
+            try {
+                val error = remote.javaClass.getMethod("getErrorStream").invoke(remote) as java.io.InputStream
+                val buffer = ByteArray(4096)
+                while (error.read(buffer) >= 0) { /* discard diagnostic output */ }
+            } catch (_: Exception) { }
+        }.apply { isDaemon = true; name = "NOVA-Shizuku-stderr" }
+        stderrDrain.start()
         return try {
             val input = remote.javaClass.getMethod("getInputStream").invoke(remote) as java.io.InputStream
             val output = input.bufferedReader().use { it.readText() }
@@ -2004,6 +2014,7 @@ class FloatingPanelService : Service() {
             commandFinished.set(true)
             watchdog.interrupt()
             try { remote.javaClass.getMethod("destroy").invoke(remote) } catch (_: Exception) { }
+            try { stderrDrain.join(250L) } catch (_: InterruptedException) { Thread.currentThread().interrupt() }
         }
     }
 
