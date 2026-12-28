@@ -63,6 +63,7 @@ class MainActivity : Activity() {
     private val homeFpsHistory = mutableListOf<Int>()
     private val homeMetricHandler = Handler(Looper.getMainLooper())
     private val homeMetricBusy = java.util.concurrent.atomic.AtomicBoolean(false)
+    private var monitorMetricRefresh: Runnable? = null
     private val homeMetricRefresh = object : Runnable {
         override fun run() {
             if (!dashboardVisible || isFinishing) return
@@ -798,6 +799,8 @@ class MainActivity : Activity() {
     private fun createSectionPage(title: String, subtitle: String): LinearLayout {
         dashboardVisible = false
         homeMetricHandler.removeCallbacks(homeMetricRefresh)
+        monitorMetricRefresh?.let { homeMetricHandler.removeCallbacks(it) }
+        monitorMetricRefresh = null
         homeCpuGauge = null
         homeFpsValue = null
         homeFpsGraph = null
@@ -1274,7 +1277,30 @@ class MainActivity : Activity() {
         val totalStorageMb = storage.totalBytes / (1024L * 1024L)
         val freeStorageMb = storage.availableBytes / (1024L * 1024L)
         body.addView(label("Penyimpanan tersedia  •  $freeStorageMb MB dari $totalStorageMb MB", 15f, cyan, true))
-        body.addView(label("FPS game  •  Belum tersedia dari sumber pengukuran yang didukung. Refresh rate layar bukan FPS game.", 13f, Color.LTGRAY))
+        val liveFpsValue = label("FPS NOVA  •  MENYIAPKAN…", 16f, cyan, true)
+        body.addView(liveFpsValue)
+        body.addView(label("FPS diukur dari frame aplikasi yang selesai dirender; angka tidak disamakan dengan refresh rate layar.", 11f, Color.LTGRAY))
+        val monitorBusy = java.util.concurrent.atomic.AtomicBoolean(false)
+        val monitorTask = object : Runnable {
+            override fun run() {
+                if (monitorMetricRefresh !== this || isFinishing) return
+                if (monitorBusy.compareAndSet(false, true)) {
+                    Thread {
+                        val fps = try { readGameFpsForDashboard(packageName) } catch (_: Exception) { null }
+                        homeMetricHandler.post {
+                            if (monitorMetricRefresh === this && !isFinishing) {
+                                liveFpsValue.text = fps?.let { "FPS NOVA  •  $it FPS" }
+                                    ?: dashboardFpsUnavailableStatus(packageName)
+                            }
+                            monitorBusy.set(false)
+                        }
+                    }.start()
+                }
+                homeMetricHandler.postDelayed(this, 2500L)
+            }
+        }
+        monitorMetricRefresh = monitorTask
+        homeMetricHandler.post(monitorTask)
         body.addView(button("REFRESH") { showMonitorPage() })
     }
 
