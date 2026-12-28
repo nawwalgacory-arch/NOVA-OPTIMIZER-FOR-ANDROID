@@ -26,6 +26,7 @@ class FloatingPanelService : Service() {
     private var fpsValue: TextView? = null
     private var ramValue: TextView? = null
     private var cpuValue: TextView? = null
+    private var gpuValue: TextView? = null
     private var batteryValue: TextView? = null
     private var boostStatusValue: TextView? = null
     private var clockValue: TextView? = null
@@ -51,6 +52,7 @@ class FloatingPanelService : Service() {
             fpsOverlay?.text = "FPS  " + (fpsValue?.text?.toString() ?: "—")
             val cpu = readCpuUsage()
             cpuValue?.text = cpu?.let { "$it%" } ?: if (cpuSampleAttempted) "TIDAK TERSEDIA" else "MENGUKUR…"
+            gpuValue?.text = readGpuUsage()?.let { "$it%" } ?: "N/A"
             cpuSampleAttempted = true
             requestFpsSample()
             val refreshMs = getSharedPreferences("nova_floating_panel", MODE_PRIVATE)
@@ -939,8 +941,10 @@ class FloatingPanelService : Service() {
             }
             cpuValue = metricBlock("CPU LOAD", "MEMBACA…")
             ramValue = metricBlock("RAM USED", "MEMBACA…")
+            gpuValue = metricBlock("GPU LOAD", "MEMBACA…")
             metricBlocks["CPU"]?.visibility = if (panelPrefs.getBoolean("hud_show_cpu", true)) View.VISIBLE else View.GONE
             metricBlocks["RAM"]?.visibility = if (panelPrefs.getBoolean("hud_show_ram", true)) View.VISIBLE else View.GONE
+            metricBlocks["GPU"]?.visibility = if (panelPrefs.getBoolean("hud_show_gpu", true)) View.VISIBLE else View.GONE
             telemetryCard.addView(systemMetrics)
 
             // Monitoring Info owns these controls; each metric can be resized independently.
@@ -2121,6 +2125,28 @@ class FloatingPanelService : Service() {
                 if (totalDelta <= 0L || idleDelta < 0L || idleDelta > totalDelta) null
                 else (((totalDelta - idleDelta) * 100L) / totalDelta).toInt().coerceIn(0, 100)
             }
+        }
+    } catch (_: Exception) { null }
+
+    /**
+     * Read a real GPU busy counter when the kernel exposes one.
+     * KGSL reports "busy total" counters; percentage is derived from their delta
+     * across consecutive refreshes. If the driver hides the node, show N/A rather
+     * than inventing a utilization value.
+     */
+    private var previousGpuCounters: LongArray? = null
+    private fun readGpuUsage(): Int? = try {
+        val raw = java.io.File("/sys/class/kgsl/kgsl-3d0/gpubusy")
+        if (!raw.canRead()) return null
+        val values = raw.readText().trim().split(Regex("\\s+")).mapNotNull { it.toLongOrNull() }
+        if (values.size < 2) return null
+        val old = previousGpuCounters
+        previousGpuCounters = longArrayOf(values[0], values[1])
+        if (old == null) null else {
+            val busyDelta = values[0] - old[0]
+            val totalDelta = values[1] - old[1]
+            if (busyDelta < 0L || totalDelta <= 0L || busyDelta > totalDelta) null
+            else ((busyDelta * 100L) / totalDelta).toInt().coerceIn(0, 100)
         }
     } catch (_: Exception) { null }
 
