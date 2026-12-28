@@ -932,7 +932,7 @@ class MainActivity : Activity() {
 
     private fun showOverlayPage() {
         val prefs = getSharedPreferences("nova_talking_overlay", MODE_PRIVATE)
-        val body = createSectionPage("NOVA TALKING OVERLAY", "Avatar anime untuk browser source aplikasi live.")
+        val body = createSectionPage("NOVA TALKING OVERLAY", "Avatar bawaan NOVA — berjalan langsung di perangkat.")
         val content = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(0, dp(5), 0, dp(12))
@@ -940,21 +940,39 @@ class MainActivity : Activity() {
         var character = prefs.getString("character", "boy") ?: "boy"
         var backgroundMode = prefs.getString("background_mode", "transparent") ?: "transparent"
         var backgroundColor = prefs.getString("background_color_hex", "#09243A") ?: "#09243A"
-        var galleryChosen = prefs.getString("gallery_uri", null) != null
-        fun overlayUrl(): String {
-            val base = "https://nawwalgacory-arch.github.io/NOVA-OPTIMIZER-FOR-ANDROID/overlay/"
-            return android.net.Uri.parse(base).buildUpon()
-                .appendQueryParameter("character", character)
-                .appendQueryParameter("bg", if (backgroundMode == "gallery") "transparent" else backgroundMode)
-                .appendQueryParameter("color", backgroundColor)
-                .build().toString()
+        val preview = android.webkit.WebView(this).apply {
+            setBackgroundColor(Color.TRANSPARENT)
+            settings.javaScriptEnabled = true
+            settings.domStorageEnabled = true
+            settings.allowFileAccess = true
+            settings.allowContentAccess = true
+            webChromeClient = object : android.webkit.WebChromeClient() {
+                override fun onPermissionRequest(request: android.webkit.PermissionRequest) {
+                    if (Build.VERSION.SDK_INT >= 23 &&
+                        checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED &&
+                        request.resources.contains(android.webkit.PermissionRequest.RESOURCE_AUDIO_CAPTURE)) {
+                        request.grant(arrayOf(android.webkit.PermissionRequest.RESOURCE_AUDIO_CAPTURE))
+                    } else {
+                        request.deny()
+                    }
+                }
+            }
         }
-        val urlValue = label("", 12f, Color.WHITE)
+        fun refreshPreview() {
+            val builder = android.net.Uri.parse("file:///android_asset/overlay/index.html").buildUpon()
+                .appendQueryParameter("character", character)
+                .appendQueryParameter("bg", if (backgroundMode == "gallery") "image" else backgroundMode)
+                .appendQueryParameter("color", backgroundColor)
+            if (backgroundMode == "gallery") {
+                prefs.getString("gallery_uri", null)?.let { builder.appendQueryParameter("image", it) }
+            }
+            preview.loadUrl(builder.build().toString())
+        }
 
         content.addView(premiumCard().apply {
             addView(sectionCaption("NOVA AVATAR SYSTEM"))
             addView(label("TALKING CHARACTER", 22f, Color.WHITE, true))
-            addView(label("Hanya wajah dan leher. Mata berkedip acak, mulut bereaksi terhadap suara, tanpa gerakan tubuh.", 12f, Color.LTGRAY))
+            addView(label("Hanya wajah dan leher. Mata berkedip acak, mulut bereaksi terhadap suara.", 12f, Color.LTGRAY))
             addView(label("3 KARAKTER • 3 BACKGROUND MODE", 10f, cyan, true))
         }, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(10) })
 
@@ -967,7 +985,7 @@ class MainActivity : Activity() {
                 characterRow.addView(button((if (character == item.first) "✓ " else "") + item.second) {
                     character = item.first
                     prefs.edit().putString("character", character).apply()
-                    urlValue.text = overlayUrl()
+                    refreshPreview()
                     refreshCharacters()
                 }, LinearLayout.LayoutParams(0, dp(48), 1f).apply { marginEnd = dp(5) })
             }
@@ -998,35 +1016,31 @@ class MainActivity : Activity() {
                             .setItems(names) { _, index ->
                                 backgroundColor = values[index]
                                 prefs.edit().putString("background_color_hex", backgroundColor).apply()
-                                urlValue.text = overlayUrl()
+                                refreshPreview()
                             }.show()
                     }
-                    urlValue.text = overlayUrl()
+                    refreshPreview()
                     refreshBackgrounds()
                 }, LinearLayout.LayoutParams(0, dp(48), 1f).apply { marginEnd = dp(5) })
             }
         }
         refreshBackgrounds()
-        content.addView(backgroundRow)
-        content.addView(label("Mode galeri menyimpan gambar di perangkat. Agar gambar ikut tampil lewat URL publik, tahap berikutnya perlu layanan upload/storage; file lokal tidak otomatis bisa dibaca aplikasi live.", 11f, Color.LTGRAY))
 
-        val urlCard = premiumCard().apply {
-            addView(label("URL UNTUK APK LIVE / BROWSER SOURCE", 16f, Color.WHITE, true))
-            addView(urlValue)
-            addView(button("SALIN URL OVERLAY") {
-                if (backgroundMode == "gallery") {
-                    Toast.makeText(this@MainActivity, "Background galeri belum bisa dimuat dari URL publik. Gunakan warna/transparan dulu; upload gambar online akan ditambahkan.", Toast.LENGTH_LONG).show()
-                } else {
-                    val link = overlayUrl()
-                    val clipboard = getSystemService(CLIPBOARD_SERVICE) as ClipboardManager
-                    clipboard.setPrimaryClip(ClipData.newPlainText("NOVA Talking Overlay URL", link))
-                    Toast.makeText(this@MainActivity, "URL overlay disalin.", Toast.LENGTH_SHORT).show()
+        content.addView(backgroundRow)
+        content.addView(label("Overlay dan pengaturannya tersimpan serta dijalankan dari dalam APK. Tidak memakai URL atau layanan GitHub.", 11f, Color.LTGRAY))
+        val previewCard = premiumCard().apply {
+            addView(label("PRATINJAU AVATAR LOKAL", 15f, Color.WHITE, true))
+            addView(preview, LinearLayout.LayoutParams(-1, dp(300)))
+            addView(button("MUAT ULANG PRATINJAU") { refreshPreview() })
+            addView(button("IZINKAN MIKROFON") {
+                if (Build.VERSION.SDK_INT >= 23) {
+                    requestPermissions(arrayOf(android.Manifest.permission.RECORD_AUDIO), 7412)
                 }
             })
-            addView(label("Catatan: link akan aktif setelah GitHub Pages berhasil dipublikasikan. Animasi suara meminta izin mikrofon dari halaman browser.", 10f, Color.LTGRAY))
+            addView(label("Ketuk area avatar untuk memulai reaksi mulut terhadap suara setelah izin mikrofon diberikan.", 10f, Color.LTGRAY))
         }
-        content.addView(urlCard, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(12); bottomMargin = dp(10) })
-        urlValue.text = overlayUrl()
+        content.addView(previewCard, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(12); bottomMargin = dp(10) })
+        refreshPreview()
         content.addView(button("KEMBALI") { showDashboard() })
         body.addView(ScrollView(this).apply { isFillViewport = true; addView(content) },
             LinearLayout.LayoutParams(-1, 0, 1f))
