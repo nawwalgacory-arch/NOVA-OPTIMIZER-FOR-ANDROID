@@ -69,6 +69,10 @@ class FloatingPanelService : Service() {
         if (!android.provider.Settings.canDrawOverlays(this)) { stopSelf(); return }
         wm = getSystemService(WINDOW_SERVICE) as WindowManager
         buildPanel()
+        val panelPrefs = getSharedPreferences("nova_floating_panel", MODE_PRIVATE)
+        if (panelPrefs.getBoolean("fps_overlay_enabled", false)) {
+            setFpsOverlayEnabled(true)
+        }
         val crosshairPrefs = getSharedPreferences("nova_floating_panel", MODE_PRIVATE)
         if (crosshairPrefs.getBoolean("crosshair_enabled", false)) {
             updateCrosshairOverlay(
@@ -1233,11 +1237,8 @@ class FloatingPanelService : Service() {
     }
 
     private fun requestFpsSample() {
-        val pkg = targetPackage
-        if (pkg.isNullOrBlank()) {
-            fpsValue?.text = "PILIH GAME"
-            return
-        }
+        // When no game is selected, monitor NOVA itself; when a game is selected, monitor that game.
+        val pkg = targetPackage ?: packageName
         if (!Shizuku.pingBinder() || Shizuku.checkSelfPermission() != android.content.pm.PackageManager.PERMISSION_GRANTED) {
             fpsValue?.text = "IZIN SHIZUKU"
             return
