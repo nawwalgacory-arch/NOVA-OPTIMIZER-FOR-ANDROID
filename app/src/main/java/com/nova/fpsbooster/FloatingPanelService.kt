@@ -33,6 +33,8 @@ class FloatingPanelService : Service() {
     private var fpsOverlayParams: WindowManager.LayoutParams? = null
     private var targetPackage: String? = null
     private var previousCpu: LongArray? = null
+    private var cpuSampleAttempted = false
+    private var telemetryIntervalLabel: TextView? = null
     private val fpsReadInProgress = AtomicBoolean(false)
     private val handler = Handler(Looper.getMainLooper())
     private val refresh = object : Runnable {
@@ -47,10 +49,13 @@ class FloatingPanelService : Service() {
             batteryValue?.text = if (level >= 0) level.toString() + "%" else "N/A"
             clockValue?.text = java.text.SimpleDateFormat("hh:mm a", java.util.Locale.getDefault()).format(java.util.Date())
             fpsOverlay?.text = "FPS  " + (fpsValue?.text?.toString() ?: "—")
-            cpuValue?.text = readCpuUsage()?.let { it.toString() + "%" } ?: "MEMBACA…"
+            val cpu = readCpuUsage()
+            cpuValue?.text = cpu?.let { "$it%" } ?: if (cpuSampleAttempted) "TIDAK TERSEDIA" else "MENGUKUR…"
+            cpuSampleAttempted = true
             requestFpsSample()
             val refreshMs = getSharedPreferences("nova_floating_panel", MODE_PRIVATE)
                 .getInt("hud_refresh_interval_ms", 2000).coerceIn(1000, 5000)
+            telemetryIntervalLabel?.text = "AUTO • " + (refreshMs / 1000.0) + "s"
             handler.postDelayed(this, refreshMs.toLong())
         }
     }
@@ -94,6 +99,7 @@ class FloatingPanelService : Service() {
         if (incomingPackage != null && incomingPackage != targetPackage) {
             targetPackage = incomingPackage
             fpsValue?.text = "MENGUKUR…"
+            fpsOverlay?.text = "FPS  MENGUKUR…"
             updateBoostStatus("BELUM BOOST")
         }
         if (targetPackage != null) {
@@ -849,11 +855,12 @@ class FloatingPanelService : Service() {
                 typeface = Typeface.DEFAULT_BOLD
                 setTextColor(Color.rgb(0, 205, 235))
             }, LinearLayout.LayoutParams(0, -2, 1f))
-            telemetryHeader.addView(TextView(this@FloatingPanelService).apply {
+            telemetryIntervalLabel = TextView(this@FloatingPanelService).apply {
                 text = "AUTO • 2s"
                 textSize = 8f
                 setTextColor(Color.rgb(130, 165, 185))
-            })
+            }
+            telemetryHeader.addView(telemetryIntervalLabel)
             telemetryCard.addView(telemetryHeader)
             val fpsHero = LinearLayout(this@FloatingPanelService).apply {
                 orientation = LinearLayout.HORIZONTAL
@@ -1877,6 +1884,7 @@ class FloatingPanelService : Service() {
         val pkg = targetPackage ?: packageName
         if (!Shizuku.pingBinder() || Shizuku.checkSelfPermission() != android.content.pm.PackageManager.PERMISSION_GRANTED) {
             fpsValue?.text = "IZIN SHIZUKU"
+            fpsOverlay?.text = "FPS  IZIN SHIZUKU"
             return
         }
         if (!fpsReadInProgress.compareAndSet(false, true)) return
