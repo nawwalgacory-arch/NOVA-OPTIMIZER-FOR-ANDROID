@@ -940,7 +940,7 @@ class MainActivity : Activity() {
     }
 
     private fun showCleanerPage() {
-        val body = createSectionPage("NOVA CLEANER", "Pembersihan cache NOVA dan cache aplikasi melalui layanan Android.")
+        val body = createSectionPage("NOVA CLEANER", "Pusat pembersihan penyimpanan: cache sistem, file sementara NOVA, serta pemeriksaan file yang dapat ditinjau sebelum dihapus.")
         fun cacheBytes(): Long = try {
             fun sizeOf(file: java.io.File): Long {
                 if (!file.exists()) return 0L
@@ -963,24 +963,24 @@ class MainActivity : Activity() {
 
         val shizukuReady = shizukuIsOn()
         val shizukuCard = premiumCard()
-        shizukuCard.addView(label("SYSTEM CACHE CLEANER", 17f, Color.WHITE, true))
+        shizukuCard.addView(label("SMART SYSTEM CLEANER", 17f, Color.WHITE, true))
         shizukuCard.addView(label(
-            if (shizukuReady) "SHIZUKU AKTIF • SIAP MEMBERSIHKAN CACHE APLIKASI" else shizukuStatusText(),
+            if (shizukuReady) "SHIZUKU AKTIF • SIAP MENJALANKAN PEMBERSIHAN ANDROID" else shizukuStatusText(),
             13f, if (shizukuReady) Color.rgb(90, 235, 125) else 0xFFFFB74D.toInt(), true
         ))
-        shizukuCard.addView(label("Dengan persetujuan Shizuku, NOVA meminta Android menjalankan Package Manager untuk memangkas cache aplikasi yang aman dihapus hingga target ruang kosong 512 MB. Android menentukan cache yang boleh dibuang. Data aplikasi, akun, foto, video, dan dokumen tidak diperintahkan untuk dihapus.", 11f, Color.LTGRAY))
+        shizukuCard.addView(label("Dengan persetujuan Shizuku, NOVA meminta Package Manager memangkas cache aplikasi yang aman hingga target ruang kosong 2 GB. Android menentukan cache yang boleh dibuang. Pembersihan file unduhan, APK, foto, video, dokumen, dan file besar harus ditinjau serta dipilih pengguna; NOVA tidak menghapusnya diam-diam.", 11f, Color.LTGRAY))
         body.addView(shizukuCard, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(10) })
 
         body.addView(button(if (shizukuReady) "SHIZUKU SUDAH AKTIF" else "AKTIFKAN / IZINKAN SHIZUKU") {
             openShizukuAccess()
         }.apply { isEnabled = !shizukuReady })
-        body.addView(button("BERSIHKAN CACHE SISTEM (SHIZUKU)") {
+        body.addView(button("BERSIHKAN SAMPAH SISTEM (SHIZUKU)") {
             if (!shizukuIsOn()) {
                 Toast.makeText(this, "Shizuku belum aktif. Aktifkan sekali melalui Settings untuk memakai SYSTEM CLEAN.", Toast.LENGTH_LONG).show()
             } else {
                 Toast.makeText(this, "NOVA sedang meminta Android membersihkan cache…", Toast.LENGTH_SHORT).show()
                 Thread {
-                    val output = readDashboardShell("echo NOVA_BEFORE; df -k /data; pm trim-caches 512M; echo NOVA_TRIM_EXIT:\$?; echo NOVA_AFTER; df -k /data")
+                    val output = readDashboardShell("echo NOVA_BEFORE; df -k /data; pm trim-caches 2G; echo NOVA_TRIM_EXIT:\$?; echo NOVA_AFTER; df -k /data")
                     val exitCode = output?.let { Regex("NOVA_TRIM_EXIT:(\\d+)").find(it)?.groupValues?.getOrNull(1)?.toIntOrNull() }
                     fun availableKb(marker: String): Long? {
                         val section = output?.substringAfter(marker, "") ?: return null
@@ -998,12 +998,25 @@ class MainActivity : Activity() {
                 }.start()
             }
         }.apply { isEnabled = shizukuReady })
-        body.addView(button("BERSIHKAN CACHE NOVA") {
+        body.addView(button("BERSIHKAN FILE SEMENTARA NOVA") {
             val before = cacheBytes()
             try { cacheDir.listFiles()?.forEach { it.deleteRecursively() } } catch (_: Exception) { }
             val deleted = (before - cacheBytes()).coerceAtLeast(0L)
             resultValue.text = readableSize(cacheBytes())
             Toast.makeText(this, "Cache NOVA dibersihkan (" + readableSize(deleted) + ").", Toast.LENGTH_LONG).show()
+        })
+        val storageCard = premiumCard()
+        storageCard.addView(label("PEMBERSIHAN PENYIMPANAN LANJUTAN", 15f, Color.WHITE, true))
+        storageCard.addView(label("Periksa file APK lama, unduhan, file besar, foto/video, dan folder yang tidak diperlukan melalui pengelola penyimpanan Android. Pilih sendiri item yang ingin dihapus agar file pribadi tidak terhapus tanpa sengaja.", 11f, Color.LTGRAY))
+        body.addView(storageCard, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10); bottomMargin = dp(8) })
+        body.addView(button("BUKA PEMBERSIHAN PENYIMPANAN ANDROID") {
+            try {
+                startActivity(Intent(Settings.ACTION_INTERNAL_STORAGE_SETTINGS))
+            } catch (_: Exception) {
+                try { startActivity(Intent(Settings.ACTION_SETTINGS)) } catch (_: Exception) {
+                    Toast.makeText(this, "Pengaturan penyimpanan Android tidak tersedia.", Toast.LENGTH_LONG).show()
+                }
+            }
         })
         body.addView(label("CATATAN", 11f, cyan, true))
         body.addView(label("Jika Shizuku tidak tersedia, pembersihan sistem tidak dijalankan dan NOVA tetap menyediakan pembersihan cache internal. Hasil ruang kosong diukur dari partisi /data; angka dapat 0 MB bila Android tidak menemukan cache yang aman untuk dibuang.", 11f, Color.LTGRAY))
