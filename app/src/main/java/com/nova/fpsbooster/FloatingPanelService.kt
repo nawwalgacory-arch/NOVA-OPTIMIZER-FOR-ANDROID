@@ -224,16 +224,23 @@ class FloatingPanelService : Service() {
                 overlayDialog(android.app.AlertDialog.Builder(this@FloatingPanelService)
                     .setTitle("RESOLUTION SCALE")
                     .setView(form)
-                    .setNeutralButton("RESET") { _, _ ->
-                        prefs.edit().remove("profile_width").remove("profile_height").remove("profile_dpi").apply()
-                        showSimple("RESET", "Profil resolusi NOVA direset. Resolusi sistem Android tidak diubah.")
+                    .setNeutralButton("RESET SYSTEM") { _, _ ->
+                        resetSystemResolution()
                     }
                     .setNegativeButton("CANCEL", null)
-                    .setPositiveButton("SAVE PROFILE") { _, _ ->
-                        prefs.edit().putString("profile_width", widthInput.text.toString())
-                            .putString("profile_height", heightInput.text.toString())
-                            .putString("profile_dpi", dpiInput.text.toString()).apply()
-                        showSimple("TERSIMPAN", "Profil X/Y/DPI tersimpan di NOVA. Perubahan resolusi sistem belum diterapkan.")
+                    .setPositiveButton("APPLY") { _, _ ->
+                        val width = widthInput.text.toString().toIntOrNull()
+                        val height = heightInput.text.toString().toIntOrNull()
+                        val dpi = dpiInput.text.toString().toIntOrNull()
+                        if (width == null || height == null || dpi == null ||
+                            width !in 320..10000 || height !in 320..10000 || dpi !in 72..1000) {
+                            showSimple("INPUT TIDAK VALID", "Masukkan X/Y 320–10000 px dan DPI 72–1000.")
+                        } else {
+                            prefs.edit().putString("profile_width", width.toString())
+                                .putString("profile_height", height.toString())
+                                .putString("profile_dpi", dpi.toString()).apply()
+                            applySystemResolution(width, height, dpi)
+                        }
                     }.create())
             }
             fun showSensitivityDialog() {
@@ -840,6 +847,57 @@ class FloatingPanelService : Service() {
         }
         root = container
         try { wm.addView(container, params) } catch (_: Exception) { root = null; stopSelf() }
+    }
+
+    private fun applySystemResolution(width: Int, height: Int, dpi: Int) {
+        if (!Shizuku.pingBinder() ||
+            Shizuku.checkSelfPermission() != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            android.widget.Toast.makeText(this, "Aktifkan izin Shizuku untuk menerapkan resolusi.", android.widget.Toast.LENGTH_LONG).show()
+            return
+        }
+        Thread {
+            val currentSize = runShizukuCommand("wm size")
+            val currentDensity = runShizukuCommand("wm density")
+            val physicalSize = Regex("Physical size: (\\d+x\\d+)", RegexOption.IGNORE_CASE)
+                .find(currentSize.orEmpty())?.groupValues?.getOrNull(1)
+            val physicalDensity = Regex("Physical density: (\\d+)", RegexOption.IGNORE_CASE)
+                .find(currentDensity.orEmpty())?.groupValues?.getOrNull(1)
+            val prefs = getSharedPreferences("nova_floating_panel", MODE_PRIVATE)
+            if (physicalSize != null && physicalDensity != null) {
+                prefs.edit().putString("original_physical_size", physicalSize)
+                    .putString("original_physical_density", physicalDensity).apply()
+            }
+            val result = runShizukuCommand("wm size ${width}x${height} && wm density $dpi")
+            handler.post {
+                android.widget.Toast.makeText(
+                    this,
+                    if (result != null) "Resolusi NOVA diterapkan. Jika tampilan bermasalah, gunakan RESET SYSTEM."
+                    else "Gagal menerapkan resolusi. Periksa izin Shizuku.",
+                    android.widget.Toast.LENGTH_LONG
+                ).show()
+            }
+        }.start()
+    }
+
+    private fun resetSystemResolution() {
+        if (!Shizuku.pingBinder() ||
+            Shizuku.checkSelfPermission() != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            android.widget.Toast.makeText(this, "Izin Shizuku diperlukan untuk reset resolusi.", android.widget.Toast.LENGTH_LONG).show()
+            return
+        }
+        Thread {
+            val result = runShizukuCommand("wm size reset && wm density reset")
+            val prefs = getSharedPreferences("nova_floating_panel", MODE_PRIVATE)
+            prefs.edit().remove("profile_width").remove("profile_height").remove("profile_dpi").apply()
+            handler.post {
+                android.widget.Toast.makeText(
+                    this,
+                    if (result != null) "Resolusi dan DPI dikembalikan ke nilai fisik Android."
+                    else "Reset gagal. Coba lagi setelah memastikan Shizuku aktif.",
+                    android.widget.Toast.LENGTH_LONG
+                ).show()
+            }
+        }.start()
     }
 
     private var crosshairView: View? = null
