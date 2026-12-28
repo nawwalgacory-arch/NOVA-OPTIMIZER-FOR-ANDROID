@@ -1499,6 +1499,40 @@ class FloatingPanelService : Service() {
                 card.requestLayout()
             }
             card.minimumHeight = dp(panelPrefs.getInt("panel_min_height_dp", 300).coerceIn(240, 700))
+
+            // Independent typography controls keep telemetry readable without scaling the whole panel.
+            fun addTelemetryTextControl(label: String, key: String, fallback: Int, applySize: (Float) -> Unit) {
+                val textLabel = TextView(this@FloatingPanelService).apply {
+                    textSize = 10f
+                    setTextColor(Color.LTGRAY)
+                    setPadding(dp(3), dp(6), dp(3), 0)
+                }
+                val textSeek = SeekBar(this@FloatingPanelService).apply {
+                    max = 22
+                    progress = (panelPrefs.getInt(key, fallback).coerceIn(10, 32) - 10)
+                    progressTintList = android.content.res.ColorStateList.valueOf(Color.rgb(0, 175, 255))
+                    thumbTintList = android.content.res.ColorStateList.valueOf(Color.WHITE)
+                    textLabel.text = "$label  •  ${progress + 10}sp"
+                    setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                        override fun onProgressChanged(bar: SeekBar?, value: Int, fromUser: Boolean) {
+                            val size = value + 10
+                            textLabel.text = "$label  •  ${size}sp"
+                            if (fromUser) {
+                                panelPrefs.edit().putInt(key, size).apply()
+                                applySize(size.toFloat())
+                            }
+                        }
+                        override fun onStartTrackingTouch(bar: SeekBar?) {}
+                        override fun onStopTrackingTouch(bar: SeekBar?) {}
+                    })
+                }
+                detailsHost.addView(textLabel)
+                detailsHost.addView(textSeek, LinearLayout.LayoutParams(-1, dp(30)))
+                applySize(panelPrefs.getInt(key, fallback).coerceIn(10, 32).toFloat())
+            }
+            addTelemetryTextControl("FPS NUMBER SIZE", "hud_fps_text_size", 25) { fpsValue?.textSize = it }
+            addTelemetryTextControl("CPU NUMBER SIZE", "hud_cpu_text_size", 17) { cpuValue?.textSize = it }
+            addTelemetryTextControl("RAM NUMBER SIZE", "hud_ram_text_size", 17) { ramValue?.textSize = it }
             applyOpacity(opacity)
 
         }
