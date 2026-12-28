@@ -229,6 +229,44 @@ class FloatingPanelService : Service() {
                     orientation = LinearLayout.VERTICAL
                     setPadding(dp(18), dp(8), dp(18), 0)
                 }
+                form.addView(TextView(this@FloatingPanelService).apply {
+                    text = "AREA"
+                    textSize = 11f
+                    setTextColor(Color.LTGRAY)
+                })
+                val areaRow = LinearLayout(this@FloatingPanelService).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    gravity = Gravity.CENTER
+                }
+                val areaButtons = mutableMapOf<String, Button>()
+                fun renderArea() {
+                    val selected = prefs.getString("sensitivity_area", "ALL") ?: "ALL"
+                    areaButtons.forEach { (area, button) ->
+                        button.setTextColor(Color.WHITE)
+                        button.background = GradientDrawable().apply {
+                            setColor(if (area == selected) Color.rgb(0, 105, 190) else Color.rgb(10, 31, 52))
+                            cornerRadius = dp(6).toFloat()
+                            setStroke(dp(1), Color.rgb(0, 150, 205))
+                        }
+                    }
+                }
+                listOf("LEFT", "ALL", "RIGHT", "CUSTOM").forEach { area ->
+                    val button = Button(this@FloatingPanelService).apply {
+                        text = area
+                        textSize = 9f
+                        isAllCaps = false
+                        setPadding(dp(2), 0, dp(2), 0)
+                        setOnClickListener {
+                            prefs.edit().putString("sensitivity_area", area).apply()
+                            renderArea()
+                        }
+                    }
+                    areaButtons[area] = button
+                    areaRow.addView(button, LinearLayout.LayoutParams(0, dp(36), 1f).apply {
+                        leftMargin = dp(2); rightMargin = dp(2)
+                    })
+                }
+                form.addView(areaRow)
                 fun sensitivityAxis(axis: String, key: String) {
                     val label = TextView(this@FloatingPanelService).apply {
                         setTextColor(Color.WHITE); textSize = 12f
@@ -247,8 +285,14 @@ class FloatingPanelService : Service() {
                     label.text = "$axis  ${seek.progress}"
                     form.addView(label); form.addView(seek)
                 }
+                renderArea()
                 sensitivityAxis("SENSITIVITY X", "sensitivity_x")
                 sensitivityAxis("SENSITIVITY Y", "sensitivity_y")
+                form.addView(TextView(this@FloatingPanelService).apply {
+                    text = "Pengaturan ini menyimpan profil NOVA. Tidak mengubah sensitivitas internal game."
+                    textSize = 10f
+                    setTextColor(Color.LTGRAY)
+                })
                 overlayDialog(android.app.AlertDialog.Builder(this@FloatingPanelService)
                     .setTitle("SENSITIVITY SETTINGS")
                     .setView(form)
