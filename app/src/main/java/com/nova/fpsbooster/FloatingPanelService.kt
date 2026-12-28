@@ -831,12 +831,17 @@ class FloatingPanelService : Service() {
                 setTextColor(Color.rgb(0, 195, 230))
             })
             cleanerDetails.addView(cleanerResult)
-            cleanerDetails.addView(cleanerItems)
+            val cleanerItemsScroll = android.widget.ScrollView(this@FloatingPanelService).apply {
+                isFillViewport = false
+                addView(cleanerItems)
+            }
+            cleanerDetails.addView(cleanerItemsScroll, LinearLayout.LayoutParams(-1, dp(88)))
             fun cleanerActionButton(caption: String, action: () -> Unit) =
                 Button(this@FloatingPanelService).apply {
                     text = caption
                     isAllCaps = false
-                    textSize = 10f
+                    textSize = 9f
+                    setPadding(dp(5), 0, dp(5), 0)
                     setTextColor(Color.WHITE)
                     background = GradientDrawable().apply {
                         setColor(Color.rgb(0, 92, 150))
@@ -849,7 +854,7 @@ class FloatingPanelService : Service() {
                 Shizuku.pingBinder() && Shizuku.checkSelfPermission() == android.content.pm.PackageManager.PERMISSION_GRANTED
             } catch (_: Exception) { false }
             fun cleanerShellQuote(value: String): String = "'" + value.replace("'", "'\\''") + "'"
-            val deleteSelectedButton = cleanerActionButton("HAPUS ITEM YANG DIPILIH") {
+            val deleteSelectedButton = cleanerActionButton("CLEAN") {
                 val selected = cleanerChecks.mapIndexedNotNull { index, check ->
                     if (check.isChecked) cleanerCandidates.getOrNull(index) else null
                 }
