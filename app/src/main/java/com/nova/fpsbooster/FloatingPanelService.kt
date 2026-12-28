@@ -41,7 +41,9 @@ class FloatingPanelService : Service() {
             (getSystemService(ACTIVITY_SERVICE) as ActivityManager).getMemoryInfo(memory)
             val battery = registerReceiver(null, android.content.IntentFilter(Intent.ACTION_BATTERY_CHANGED))
             val level = battery?.getIntExtra(BatteryManager.EXTRA_LEVEL, -1) ?: -1
-            ramValue?.text = (memory.availMem / 1048576L).toString() + " MB"
+            val usedRamMb = ((memory.totalMem - memory.availMem).coerceAtLeast(0L) / 1048576L)
+            val totalRamMb = (memory.totalMem / 1048576L)
+            ramValue?.text = String.format(java.util.Locale.getDefault(), "%.1f / %.1f GB", usedRamMb / 1024.0, totalRamMb / 1024.0)
             batteryValue?.text = if (level >= 0) level.toString() + "%" else "N/A"
             clockValue?.text = java.text.SimpleDateFormat("hh:mm a", java.util.Locale.getDefault()).format(java.util.Date())
             fpsOverlay?.text = "FPS  " + (fpsValue?.text?.toString() ?: "—")
@@ -1256,7 +1258,11 @@ class FloatingPanelService : Service() {
                 fpsReadInProgress.set(false)
             }
             handler.post {
-                if (targetPackage == pkg) fpsValue?.text = fps?.let { "$it" } ?: "TIDAK TERSEDIA"
+                if ((targetPackage ?: packageName) == pkg) {
+                    val displayValue = fps?.let { "$it" } ?: "TIDAK TERSEDIA"
+                    fpsValue?.text = displayValue
+                    fpsOverlay?.text = "FPS  $displayValue"
+                }
             }
         }.start()
     }
@@ -1417,6 +1423,9 @@ class FloatingPanelService : Service() {
         handler.removeCallbacks(refresh)
         root?.let { try { wm.removeView(it) } catch (_: Exception) {} }
         root = null
+        fpsOverlay?.let { try { wm.removeView(it) } catch (_: Exception) {} }
+        fpsOverlay = null
+        fpsOverlayParams = null
         crosshairView?.let { try { wm.removeView(it) } catch (_: Exception) {} }
         crosshairView = null
         crosshairParams = null
