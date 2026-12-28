@@ -269,8 +269,9 @@ class FloatingPanelService : Service() {
                     .setNegativeButton("CLOSE", null).create())
             }
             val commandGrid = GridLayout(this@FloatingPanelService).apply {
-                columnCount = 2
-                rowCount = 4
+                columnCount = 1
+                rowCount = 8
+                useDefaultMargins = false
             }
             val commands = listOf(
                 "GENERAL SETTINGS" to { showSimple("GENERAL SETTINGS", "Pengaturan panel dan preferensi NOVA.") },
@@ -290,11 +291,15 @@ class FloatingPanelService : Service() {
             )
             commands.forEach { (caption, action) ->
                 commandGrid.addView(menuButton(caption, action), GridLayout.LayoutParams().apply {
-                    width = dp(143); height = dp(34)
-                    setMargins(dp(2), dp(2), dp(2), dp(2))
+                    width = -1; height = dp(31)
+                    setMargins(0, dp(2), 0, dp(2))
                 })
             }
-            addView(commandGrid)
+            addView(ScrollView(this@FloatingPanelService).apply {
+                isFillViewport = false
+                isVerticalScrollBarEnabled = false
+                addView(commandGrid, ScrollView.LayoutParams(-1, -2))
+            }, LinearLayout.LayoutParams(-1, dp(150)))
 
             val boostPrefs = getSharedPreferences("nova_floating_panel", MODE_PRIVATE)
             var boostEnabled = boostPrefs.getBoolean("boost_enabled", false)
