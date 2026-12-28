@@ -781,6 +781,17 @@ class MainActivity : Activity() {
         nav.addView(label("N", 38f, cyan, true).apply { gravity = Gravity.CENTER })
         nav.addView(label("NOVA\\nFPS BOOSTER", 13f, Color.WHITE, true).apply { gravity = Gravity.CENTER; textAlignment = View.TEXT_ALIGNMENT_CENTER })
         val navItems = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        // Keep the complete feature navigation visible on every section page.
+        addNavButton(navItems, "HOME") { showDashboard() }
+        addNavButton(navItems, "MY GAMES") { showGameLibrary() }
+        addNavButton(navItems, "BATTERY") { showBatteryPage() }
+        addNavButton(navItems, "FPS MONITOR") { showMonitorPage() }
+        addNavButton(navItems, "OPTIMIZE") { showOptimizerPage() }
+        addNavButton(navItems, "ADVANCED OPTIMIZE") { showSupportOptimizer() }
+        addNavButton(navItems, "NOVA CLEANER") { showCleanerPage() }
+        addNavButton(navItems, "OVERLAY") { showOverlayPage() }
+        addNavButton(navItems, "SETTINGS") { showSettingsPage() }
+        nav.addView(label("GAMING CENTER", 9f, Color.GRAY, true))
         val navScroll = ScrollView(this).apply { overScrollMode = View.OVER_SCROLL_IF_CONTENT_SCROLLS; addView(navItems) }
         nav.addView(navScroll, LinearLayout.LayoutParams(-1, 0, 1f))
         root.addView(nav, LinearLayout.LayoutParams(dp(190), -1))
