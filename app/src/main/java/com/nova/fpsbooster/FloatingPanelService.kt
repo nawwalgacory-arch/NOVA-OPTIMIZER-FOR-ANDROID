@@ -807,26 +807,26 @@ class FloatingPanelService : Service() {
             val cleanerChecks = mutableListOf<android.widget.CheckBox>()
             val cleanerDetails = LinearLayout(this@FloatingPanelService).apply {
                 orientation = LinearLayout.VERTICAL
-                setPadding(dp(9), dp(8), dp(9), dp(8))
+                setPadding(dp(6), dp(6), dp(6), dp(6))
                 background = GradientDrawable().apply {
-                    setColor(Color.rgb(5, 20, 34))
-                    cornerRadius = dp(10).toFloat()
-                    setStroke(dp(1), Color.rgb(0, 125, 175))
+                    setColor(Color.rgb(7, 16, 27))
+                    cornerRadius = dp(8).toFloat()
+                    setStroke(dp(1), Color.rgb(0, 145, 190))
                 }
                 visibility = View.GONE
             }
             val cleanerResult = TextView(this@FloatingPanelService).apply {
-                text = "Scan file sementara, APK lama, dan folder kosong dari panel ini. Game tetap terbuka."
-                textSize = 10f
-                setTextColor(Color.LTGRAY)
-                setPadding(0, dp(4), 0, dp(7))
+                text = "Siap membersihkan • game tetap berjalan"
+                textSize = 9f
+                setTextColor(Color.rgb(165, 190, 205))
+                setPadding(0, dp(2), 0, dp(4))
             }
             val cleanerItems = LinearLayout(this@FloatingPanelService).apply {
                 orientation = LinearLayout.VERTICAL
             }
             cleanerDetails.addView(TextView(this@FloatingPanelService).apply {
-                text = "PEMBERSIHAN DI DALAM GAME"
-                textSize = 10f
+                text = "NOVA QUICK CLEAN"
+                textSize = 9f
                 typeface = Typeface.DEFAULT_BOLD
                 setTextColor(Color.rgb(0, 195, 230))
             })
@@ -901,8 +901,11 @@ class FloatingPanelService : Service() {
                 }
             }
             deleteSelectedButton.visibility = View.GONE
-            cleanerDetails.addView(deleteSelectedButton)
-            cleanerDetails.addView(cleanerActionButton("PINDAI FILE SISA & FOLDER") {
+            val cleanerActionStrip = LinearLayout(this@FloatingPanelService).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+            }
+            cleanerActionStrip.addView(cleanerActionButton("SCAN") {
                 if (!cleanerShizukuReady()) {
                     cleanerResult.text = "Shizuku belum aktif. Aktifkan melalui NOVA Settings."
                 } else {
@@ -945,7 +948,8 @@ class FloatingPanelService : Service() {
                                 val check = android.widget.CheckBox(this@FloatingPanelService).apply {
                                     text = item.kind + " • " + (if (item.sizeKb > 0L) "${item.sizeKb} KB" else "0 KB") +
                                         "\n" + item.path
-                                    textSize = 9f
+                                    textSize = 8f
+                                    maxLines = 2
                                     setTextColor(Color.WHITE)
                                     buttonTintList = android.content.res.ColorStateList.valueOf(Color.rgb(0, 195, 225))
                                     setPadding(0, dp(2), 0, dp(2))
@@ -960,7 +964,11 @@ class FloatingPanelService : Service() {
                     }.start()
                 }
             })
-            cleanerDetails.addView(cleanerActionButton("BERSIHKAN CACHE SISTEM") {
+            cleanerActionStrip.addView(deleteSelectedButton, LinearLayout.LayoutParams(0, dp(30), 1f).apply {
+                leftMargin = dp(4)
+            })
+            cleanerDetails.addView(cleanerActionStrip)
+            cleanerDetails.addView(cleanerActionButton("SYSTEM CACHE") {
                 if (!cleanerShizukuReady()) {
                     cleanerResult.text = "Shizuku belum aktif. Cache sistem tidak dijalankan."
                 } else {
@@ -990,11 +998,11 @@ class FloatingPanelService : Service() {
                 setPadding(dp(5), dp(5), dp(5), dp(5))
                 addView(TextView(this@FloatingPanelService).apply {
                     text = "NOVA CLEANER"
-                    textSize = 11f
+                    textSize = 10f
                     typeface = Typeface.DEFAULT_BOLD
                     setTextColor(Color.rgb(0, 190, 255))
                 }, LinearLayout.LayoutParams(0, -2, 1f))
-                addView(cleanerActionButton("BUKA / TUTUP") {
+                addView(cleanerActionButton("OPEN") {
                     cleanerDetails.visibility = if (cleanerDetails.visibility == View.VISIBLE) View.GONE else View.VISIBLE
                 })
             }
