@@ -721,49 +721,112 @@ class FloatingPanelService : Service() {
             }
             detailsHost.addView(boostButton, LinearLayout.LayoutParams(-1, dp(42)).apply { topMargin = dp(5) })
 
-            detailsHost.addView(TextView(this@FloatingPanelService).apply {
-                text = "MONITORING INFO"
-                textSize = 10f
-                typeface = Typeface.DEFAULT_BOLD
-                setTextColor(Color.rgb(0, 190, 220))
-                setPadding(dp(3), dp(5), dp(3), dp(2))
-            })
-            val grid = GridLayout(this@FloatingPanelService).apply {
-                columnCount = 2
-                rowCount = 2
+            // NOVA-specific telemetry deck: one prominent FPS readout plus compact system metrics.
+            val telemetryCard = LinearLayout(this@FloatingPanelService).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(dp(10), dp(9), dp(10), dp(9))
+                background = GradientDrawable(GradientDrawable.Orientation.TL_BR,
+                    intArrayOf(Color.rgb(7, 25, 43), Color.rgb(5, 13, 25))).apply {
+                    cornerRadius = dp(13).toFloat()
+                    setStroke(dp(1), Color.rgb(0, 150, 205))
+                }
             }
-            fun tile(title: String, initial: String): TextView {
-                val box = LinearLayout(this@FloatingPanelService).apply {
+            val telemetryHeader = LinearLayout(this@FloatingPanelService).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+            }
+            telemetryHeader.addView(TextView(this@FloatingPanelService).apply {
+                text = "NOVA  /  LIVE TELEMETRY"
+                textSize = 10f
+                letterSpacing = 0.08f
+                typeface = Typeface.DEFAULT_BOLD
+                setTextColor(Color.rgb(0, 205, 235))
+            }, LinearLayout.LayoutParams(0, -2, 1f))
+            telemetryHeader.addView(TextView(this@FloatingPanelService).apply {
+                text = "AUTO • 2s"
+                textSize = 8f
+                setTextColor(Color.rgb(130, 165, 185))
+            })
+            telemetryCard.addView(telemetryHeader)
+            val fpsHero = LinearLayout(this@FloatingPanelService).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(dp(10), dp(7), dp(10), dp(7))
+                background = GradientDrawable().apply {
+                    setColor(Color.rgb(8, 38, 58))
+                    cornerRadius = dp(10).toFloat()
+                    setStroke(dp(1), Color.rgb(0, 105, 155))
+                }
+            }
+            fpsHero.addView(LinearLayout(this@FloatingPanelService).apply {
+                orientation = LinearLayout.VERTICAL
+                addView(TextView(this@FloatingPanelService).apply {
+                    text = "GAME FRAME RATE"
+                    textSize = 8f
+                    letterSpacing = 0.08f
+                    setTextColor(Color.rgb(155, 190, 210))
+                })
+                fpsValue = TextView(this@FloatingPanelService).apply {
+                    text = "MENGUKUR…"
+                    textSize = 25f
+                    typeface = Typeface.DEFAULT_BOLD
+                    setTextColor(Color.rgb(70, 220, 255))
+                }
+                addView(fpsValue)
+            }, LinearLayout.LayoutParams(0, -2, 1f))
+            fpsHero.addView(TextView(this@FloatingPanelService).apply {
+                text = "FPS"
+                textSize = 11f
+                typeface = Typeface.DEFAULT_BOLD
+                setTextColor(Color.WHITE)
+                setPadding(dp(9), dp(5), dp(9), dp(5))
+                background = GradientDrawable().apply {
+                    setColor(Color.rgb(0, 92, 135))
+                    cornerRadius = dp(7).toFloat()
+                }
+            })
+            telemetryCard.addView(fpsHero, LinearLayout.LayoutParams(-1, -2).apply {
+                topMargin = dp(7)
+            })
+            val systemMetrics = LinearLayout(this@FloatingPanelService).apply {
+                orientation = LinearLayout.HORIZONTAL
+            }
+            fun metricBlock(title: String, initial: String): TextView {
+                val block = LinearLayout(this@FloatingPanelService).apply {
                     orientation = LinearLayout.VERTICAL
-                    setPadding(dp(9), dp(7), dp(9), dp(7))
+                    setPadding(dp(9), dp(7), dp(7), dp(7))
                     background = GradientDrawable().apply {
-                        setColor(Color.rgb(10, 27, 46))
+                        setColor(Color.rgb(10, 29, 46))
                         cornerRadius = dp(9).toFloat()
-                        setStroke(dp(1), Color.rgb(22, 65, 105))
+                        setStroke(dp(1), Color.rgb(25, 75, 105))
                     }
                     addView(TextView(this@FloatingPanelService).apply {
                         text = title
-                        textSize = 10f
+                        textSize = 8f
+                        letterSpacing = 0.06f
                         setTextColor(Color.LTGRAY)
                     })
                 }
                 val value = TextView(this@FloatingPanelService).apply {
                     text = initial
-                    textSize = 18f
+                    textSize = 17f
                     typeface = Typeface.DEFAULT_BOLD
-                    setTextColor(Color.rgb(0, 190, 255))
+                    setTextColor(Color.WHITE)
                 }
-                box.addView(value)
-                grid.addView(box, GridLayout.LayoutParams().apply {
-                    width = dp(140); height = dp(56)
-                    setMargins(dp(3), dp(3), dp(3), dp(3))
+                block.addView(value)
+                systemMetrics.addView(block, LinearLayout.LayoutParams(0, -2, 1f).apply {
+                    topMargin = dp(6)
+                    if (title == "CPU") rightMargin = dp(4) else leftMargin = dp(4)
                 })
                 return value
             }
-            fpsValue = tile("FPS", "MENGUKUR…")
-            cpuValue = tile("CPU", "MEMBACA…")
-            ramValue = tile("RAM", "MEMBACA…")
-            detailsHost.addView(grid)
+            cpuValue = metricBlock("CPU LOAD", "MEMBACA…")
+            ramValue = metricBlock("RAM USED", "MEMBACA…")
+            telemetryCard.addView(systemMetrics)
+            detailsHost.addView(telemetryCard, LinearLayout.LayoutParams(-1, -2).apply {
+                topMargin = dp(3)
+                bottomMargin = dp(3)
+            })
 
             val clockRow = LinearLayout(this@FloatingPanelService).apply {
                 orientation = LinearLayout.HORIZONTAL
