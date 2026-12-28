@@ -940,7 +940,7 @@ class MainActivity : Activity() {
     }
 
     private fun showCleanerPage() {
-        val body = createSectionPage("NOVA CLEANER", "Pusat pembersihan penyimpanan: cache sistem, file sementara NOVA, serta pemeriksaan file yang dapat ditinjau sebelum dihapus.")
+        val body = createSectionPage("NOVA CLEANER", "Satu pusat pembersihan untuk cache sistem, file sementara, sisa instalasi, folder kosong, dan file penyimpanan yang perlu ditinjau sebelum dihapus.")
         fun cacheBytes(): Long = try {
             fun sizeOf(file: java.io.File): Long {
                 if (!file.exists()) return 0L
@@ -1006,8 +1006,8 @@ class MainActivity : Activity() {
             Toast.makeText(this, "Cache NOVA dibersihkan (" + readableSize(deleted) + ").", Toast.LENGTH_LONG).show()
         })
         val storageCard = premiumCard()
-        storageCard.addView(label("PEMBERSIHAN PENYIMPANAN LANJUTAN", 15f, Color.WHITE, true))
-        storageCard.addView(label("Periksa file APK lama, unduhan, file besar, foto/video, dan folder yang tidak diperlukan melalui pengelola penyimpanan Android. Pilih sendiri item yang ingin dihapus agar file pribadi tidak terhapus tanpa sengaja.", 11f, Color.LTGRAY))
+        storageCard.addView(label("SISA FILE & FOLDER TIDAK DIPERLUKAN", 15f, Color.WHITE, true))
+        storageCard.addView(label("Periksa sisa file aplikasi yang sudah dihapus, folder kosong, APK lama, unduhan, file besar, foto/video, dan folder yang tidak diperlukan. Item pribadi harus ditinjau dan dipilih sendiri sebelum dihapus. Pilih sendiri item yang ingin dihapus agar file pribadi tidak terhapus tanpa sengaja.", 11f, Color.LTGRAY))
         body.addView(storageCard, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10); bottomMargin = dp(8) })
         body.addView(button("BUKA PEMBERSIHAN PENYIMPANAN ANDROID") {
             try {
