@@ -84,7 +84,6 @@ class FloatingPanelService : Service() {
         }
         if (targetPackage != null) {
             requestFpsSample()
-            requestGpuSample()
         }
         intent?.getStringExtra(EXTRA_BOOST_STATUS)?.let { updateBoostStatus(it) }
         return START_STICKY
@@ -201,7 +200,7 @@ class FloatingPanelService : Service() {
             addView(boostButton, LinearLayout.LayoutParams(-1, dp(42)).apply { topMargin = dp(5) })
 
             addView(TextView(this@FloatingPanelService).apply {
-                text = "MONITORING INFO  •  LIVE STATUS"
+                text = "MONITORING INFO"
                 textSize = 10f
                 typeface = Typeface.DEFAULT_BOLD
                 setTextColor(Color.rgb(0, 190, 220))
@@ -241,7 +240,6 @@ class FloatingPanelService : Service() {
             }
             fpsValue = tile("FPS", "MENGUKUR…")
             cpuValue = tile("CPU", "MEMBACA…")
-            gpuValue = tile("GPU", "MEMBACA…")
             addView(grid)
 
             val networkRow = LinearLayout(this@FloatingPanelService).apply {
@@ -249,7 +247,7 @@ class FloatingPanelService : Service() {
                 gravity = Gravity.CENTER_VERTICAL
                 setPadding(dp(5), dp(5), dp(5), dp(5))
                 addView(TextView(this@FloatingPanelService).apply {
-                    text = "TIME"
+                    text = "JAM"
                     textSize = 10f
                     setTextColor(Color.LTGRAY)
                 }, LinearLayout.LayoutParams(0, -2, 1f))
