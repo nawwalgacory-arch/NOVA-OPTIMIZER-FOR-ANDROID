@@ -203,6 +203,93 @@ class FloatingPanelService : Service() {
                 overlayDialog(android.app.AlertDialog.Builder(this@FloatingPanelService)
                     .setTitle(title).setMessage(message).setPositiveButton("OK", null).create())
             }
+            fun showGeneralSettingsDialog() {
+                val prefs = getSharedPreferences("nova_floating_panel", MODE_PRIVATE)
+                val form = LinearLayout(this@FloatingPanelService).apply {
+                    orientation = LinearLayout.VERTICAL
+                    setPadding(dp(14), dp(10), dp(14), dp(10))
+                    background = GradientDrawable().apply {
+                        setColor(Color.rgb(5, 17, 29))
+                        cornerRadius = dp(14).toFloat()
+                        setStroke(dp(1), Color.rgb(0, 130, 185))
+                    }
+                }
+                form.addView(TextView(this@FloatingPanelService).apply {
+                    text = "PANEL PREFERENCES"
+                    textSize = 11f
+                    typeface = Typeface.DEFAULT_BOLD
+                    letterSpacing = 0.12f
+                    setTextColor(Color.rgb(0, 195, 230))
+                })
+                form.addView(TextView(this@FloatingPanelService).apply {
+                    text = "Atur perilaku tombol dan informasi FPS pada Floating Panel."
+                    textSize = 10f
+                    setTextColor(Color.LTGRAY)
+                    setPadding(0, dp(4), 0, dp(8))
+                })
+                fun preferenceRow(title: String, description: String, key: String, defaultValue: Boolean, onChanged: (Boolean) -> Unit) {
+                    val row = LinearLayout(this@FloatingPanelService).apply {
+                        orientation = LinearLayout.HORIZONTAL
+                        gravity = Gravity.CENTER_VERTICAL
+                        setPadding(dp(10), dp(8), dp(8), dp(8))
+                        background = GradientDrawable().apply {
+                            setColor(Color.rgb(10, 30, 46))
+                            cornerRadius = dp(9).toFloat()
+                            setStroke(dp(1), Color.rgb(24, 75, 100))
+                        }
+                    }
+                    val labels = LinearLayout(this@FloatingPanelService).apply {
+                        orientation = LinearLayout.VERTICAL
+                    }
+                    labels.addView(TextView(this@FloatingPanelService).apply {
+                        text = title
+                        textSize = 11f
+                        typeface = Typeface.DEFAULT_BOLD
+                        setTextColor(Color.WHITE)
+                    })
+                    labels.addView(TextView(this@FloatingPanelService).apply {
+                        text = description
+                        textSize = 9f
+                        setTextColor(Color.LTGRAY)
+                    })
+                    row.addView(labels, LinearLayout.LayoutParams(0, -2, 1f))
+                    val toggle = android.widget.Switch(this@FloatingPanelService).apply {
+                        isChecked = prefs.getBoolean(key, defaultValue)
+                        setOnCheckedChangeListener { _, checked ->
+                            prefs.edit().putBoolean(key, checked).apply()
+                            onChanged(checked)
+                        }
+                        thumbTintList = android.content.res.ColorStateList.valueOf(Color.WHITE)
+                        trackTintList = android.content.res.ColorStateList.valueOf(Color.rgb(0, 135, 190))
+                    }
+                    row.addView(toggle)
+                    form.addView(row, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(7) })
+                }
+                preferenceRow(
+                    "FPS SCREEN OVERLAY",
+                    "Tampilkan angka FPS di atas game.",
+                    "fps_overlay_enabled",
+                    false
+                ) { enabled -> setFpsOverlayEnabled(enabled) }
+                preferenceRow(
+                    "AUTO OPEN GAME",
+                    "Buka game terpilih saat tombol BOOST diaktifkan.",
+                    "boost_auto_launch",
+                    true
+                ) { }
+                form.addView(TextView(this@FloatingPanelService).apply {
+                    text = "Catatan: hasil Boost dan data monitor bergantung pada dukungan Android/perangkat."
+                    textSize = 9f
+                    setTextColor(Color.LTGRAY)
+                    setPadding(dp(2), dp(9), dp(2), 0)
+                })
+                overlayDialog(android.app.AlertDialog.Builder(this@FloatingPanelService)
+                    .setTitle("GENERAL SETTINGS")
+                    .setView(form)
+                    .setNegativeButton("CLOSE", null)
+                    .setPositiveButton("DONE", null)
+                    .create())
+            }
             fun showResolutionDialog() {
                 val prefs = getSharedPreferences("nova_floating_panel", MODE_PRIVATE)
                 val form = LinearLayout(this@FloatingPanelService).apply {
@@ -553,7 +640,7 @@ class FloatingPanelService : Service() {
                 useDefaultMargins = false
             }
             val commands = listOf(
-                "GENERAL SETTINGS" to { showSimple("GENERAL SETTINGS", "Pengaturan panel dan preferensi NOVA.") },
+                "GENERAL SETTINGS" to { showGeneralSettingsDialog() },
                 "LOCK ORIENTATION" to { showSimple("LOCK ORIENTATION", "Penguncian orientasi sistem tidak tersedia dari panel ini pada perangkat ini.") },
                 "SHOW TOUCH" to { showSimple("SHOW TOUCH", "Indikator sentuhan Android dikelola melalui Opsi Developer.") },
                 "CROSSHAIR ASSISTANT" to { showCrosshairDialog() },
@@ -602,7 +689,7 @@ class FloatingPanelService : Service() {
                         boostEnabled = true
                         boostPrefs.edit().putBoolean("boost_enabled", true).apply()
                         text = "BOOST: ON"
-                        launchSelectedGame()
+                        if (boostPrefs.getBoolean("boost_auto_launch", true)) launchSelectedGame()
                     }
                 }
             }
