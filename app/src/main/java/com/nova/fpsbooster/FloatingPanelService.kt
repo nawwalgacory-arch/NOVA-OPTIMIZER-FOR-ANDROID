@@ -206,28 +206,70 @@ class FloatingPanelService : Service() {
                 val prefs = getSharedPreferences("nova_floating_panel", MODE_PRIVATE)
                 val form = LinearLayout(this@FloatingPanelService).apply {
                     orientation = LinearLayout.VERTICAL
-                    setPadding(dp(18), dp(8), dp(18), 0)
+                    setPadding(dp(16), dp(12), dp(16), dp(10))
+                    background = GradientDrawable().apply {
+                        setColor(Color.rgb(5, 17, 29))
+                        cornerRadius = dp(14).toFloat()
+                        setStroke(dp(1), Color.rgb(0, 135, 190))
+                    }
                 }
-                fun field(hint: String, key: String, fallback: String): android.widget.EditText {
+                form.addView(TextView(this@FloatingPanelService).apply {
+                    text = "DISPLAY PROFILE"
+                    textSize = 11f
+                    typeface = Typeface.DEFAULT_BOLD
+                    letterSpacing = 0.12f
+                    setTextColor(Color.rgb(0, 195, 230))
+                })
+                form.addView(TextView(this@FloatingPanelService).apply {
+                    text = "Sesuaikan ukuran layar dan density perangkat."
+                    textSize = 10f
+                    setTextColor(Color.LTGRAY)
+                    setPadding(0, dp(4), 0, dp(5))
+                })
+                fun field(label: String, hint: String, key: String): android.widget.EditText {
+                    val fieldCard = LinearLayout(this@FloatingPanelService).apply {
+                        orientation = LinearLayout.VERTICAL
+                        setPadding(dp(11), dp(7), dp(11), dp(5))
+                        background = GradientDrawable().apply {
+                            setColor(Color.rgb(10, 30, 46))
+                            cornerRadius = dp(9).toFloat()
+                            setStroke(dp(1), Color.rgb(24, 75, 100))
+                        }
+                    }
+                    fieldCard.addView(TextView(this@FloatingPanelService).apply {
+                        text = label
+                        textSize = 9f
+                        typeface = Typeface.DEFAULT_BOLD
+                        setTextColor(Color.rgb(0, 190, 225))
+                    })
                     val input = android.widget.EditText(this@FloatingPanelService).apply {
                         this.hint = hint
                         inputType = android.text.InputType.TYPE_CLASS_NUMBER
-                        setText(prefs.getString(key, fallback))
+                        setSingleLine(true)
+                        setText(prefs.getString(key, ""))
                         setTextColor(Color.WHITE)
+                        setHintTextColor(Color.GRAY)
+                        textSize = 14f
+                        backgroundTintList = android.content.res.ColorStateList.valueOf(Color.rgb(0, 175, 225))
                     }
-                    form.addView(input)
+                    fieldCard.addView(input)
+                    form.addView(fieldCard, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(7) })
                     return input
                 }
-                val widthInput = field("X / Width (px)", "profile_width", "")
-                val heightInput = field("Y / Height (px)", "profile_height", "")
-                val dpiInput = field("DPI", "profile_dpi", "")
+                val widthInput = field("X  /  WIDTH", "Lebar layar (px)", "profile_width")
+                val heightInput = field("Y  /  HEIGHT", "Tinggi layar (px)", "profile_height")
+                val dpiInput = field("DISPLAY DENSITY", "DPI", "profile_dpi")
+                form.addView(TextView(this@FloatingPanelService).apply {
+                    text = "X/Y: 320–10000 px     •     DPI: 72–1000"
+                    textSize = 9f
+                    setTextColor(Color.LTGRAY)
+                    setPadding(dp(2), dp(9), dp(2), 0)
+                })
                 overlayDialog(android.app.AlertDialog.Builder(this@FloatingPanelService)
                     .setTitle("RESOLUTION SCALE")
                     .setView(form)
-                    .setNeutralButton("RESET SYSTEM") { _, _ ->
-                        resetSystemResolution()
-                    }
-                    .setNegativeButton("CANCEL", null)
+                    .setNeutralButton("RESET SYSTEM") { _, _ -> resetSystemResolution() }
+                    .setNegativeButton("CLOSE", null)
                     .setPositiveButton("APPLY") { _, _ ->
                         val width = widthInput.text.toString().toIntOrNull()
                         val height = heightInput.text.toString().toIntOrNull()
@@ -728,7 +770,7 @@ class FloatingPanelService : Service() {
             val dragPrefs = getSharedPreferences("nova_floating_panel", MODE_PRIVATE)
             var selectedDragMode = dragPrefs.getString("drag_fire_mode", "SMOOTH") ?: "SMOOTH"
             val dragFireTitle = TextView(this@FloatingPanelService).apply {
-                text = "FIRE DRAG"
+                text = "DRAG FIRE"
                 textSize = 11f
                 typeface = Typeface.DEFAULT_BOLD
                 setTextColor(Color.rgb(0, 190, 255))
