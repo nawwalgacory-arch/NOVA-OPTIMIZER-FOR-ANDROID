@@ -1930,15 +1930,25 @@ class FloatingPanelService : Service() {
         for (layer in layers) {
             val quotedLayer = layer.replace("'", "'\\''")
             val output = runShizukuCommand("dumpsys SurfaceFlinger --latency '$quotedLayer'") ?: continue
-            val timestamps: List<Long> = output.lineSequence().mapNotNull { line ->
+            // The first output line is the display refresh period (one column), not a frame.
+            // Accept only complete SurfaceFlinger frame rows: desired, actual, ready timestamps.
+            val timestamps = output.lineSequence().mapNotNull { line ->
                 val values = line.trim().split(Regex("\\s+")).mapNotNull { it.toLongOrNull() }
-                // SurfaceFlinger latency rows: desired-present, actual-present, frame-ready (nanoseconds).
-                values.getOrNull(1)?.takeIf { it > 0L }
-            }.distinct().toList().takeLast(90)
+                if (values.size < 3) null else values[1].takeIf { it > 0L }
+            }.distinct().sorted().takeLast(90)
             if (timestamps.size < 2) continue
-            val elapsedNs = timestamps.last() - timestamps.first()
+
+            // SurfaceFlinger timestamps use the monotonic clock. Reject stale frame history
+            // so a paused/background game cannot keep showing its last measured FPS.
+            val newestFrameNs = timestamps.last()
+            val frameAgeNs = System.nanoTime() - newestFrameNs
+            if (frameAgeNs < 0L || frameAgeNs > TimeUnit.SECONDS.toNanos(3)) continue
+
+            // Use a bounded recent window; old ring-buffer entries distort the live rate.
+            val recent = timestamps.takeLast(60)
+            val elapsedNs = recent.last() - recent.first()
             if (elapsedNs <= 0L) continue
-            val fps = (((timestamps.size - 1) * 1_000_000_000.0) / elapsedNs).toInt()
+            val fps = (((recent.size - 1) * 1_000_000_000.0) / elapsedNs).toInt()
             if (fps in 1..240) return fps
         }
         return null
