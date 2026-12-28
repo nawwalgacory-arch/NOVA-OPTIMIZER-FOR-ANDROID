@@ -878,11 +878,9 @@ class FloatingPanelService : Service() {
                                 var deleted = 0
                                 val failures = mutableListOf<String>()
                                 selected.forEach { item ->
-                                    val command = if (item.kind == "FOLDER KOSONG") {
-                                        "rmdir -- ${cleanerShellQuote(item.path)}"
-                                    } else if (item.kind == "FOLDER SISA APLIKASI" && Regex("^/sdcard/Android/data/[A-Za-z0-9._]+$").matches(item.path)) {
+                                    val command = if (item.kind == "FOLDER SISA APLIKASI" && Regex("^/sdcard/Android/data/[A-Za-z0-9._]+$").matches(item.path)) {
                                         val packageName = item.path.substringAfterLast('/')
-                                        "if ! pm path ${cleanerShellQuote(packageName)} >/dev/null 2>&1; then rm -r -- ${cleanerShellQuote(item.path)}; else echo NOVA_DELETE_EXIT:44; fi"
+                                        "if ! pm path ${cleanerShellQuote(packageName)} >/dev/null 2>&1; then rm -r -- ${cleanerShellQuote(item.path)}; else exit 44; fi"
                                     } else if (item.kind == "FOLDER SISA APLIKASI") {
                                         failures.add(item.path)
                                         return@forEach
