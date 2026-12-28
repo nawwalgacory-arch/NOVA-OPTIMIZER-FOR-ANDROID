@@ -59,6 +59,8 @@ class MainActivity : Activity() {
     private var settingsPageVisible = false
     private var homeCpuGauge: CircularGaugeView? = null
     private var homeFpsValue: TextView? = null
+    private var homeFpsGraph: FpsGraphView? = null
+    private val homeFpsHistory = mutableListOf<Int>()
     private val homeMetricHandler = Handler(Looper.getMainLooper())
     private val homeMetricBusy = java.util.concurrent.atomic.AtomicBoolean(false)
     private val homeMetricRefresh = object : Runnable {
@@ -74,14 +76,21 @@ class MainActivity : Activity() {
                         homeMetricHandler.post {
                             if (dashboardVisible && !isFinishing) {
                                 homeCpuGauge?.setSample(cpu)
-                                homeFpsValue?.text = fps?.let { "$it FPS" } ?: "MENUNGGU GAME / SUMBER FPS"
+                                if (fps != null) {
+                                    homeFpsHistory.add(fps)
+                                    while (homeFpsHistory.size > 60) homeFpsHistory.removeAt(0)
+                                    homeFpsGraph?.setFpsSamples(homeFpsHistory.toList())
+                                    homeFpsValue?.text = "$fps FPS • LIVE"
+                                } else {
+                                    homeFpsValue?.text = dashboardFpsUnavailableStatus(fpsTarget)
+                                }
                             }
                         }
                     } catch (_: Exception) {
                         homeMetricHandler.post {
                             if (dashboardVisible && !isFinishing) {
                                 homeCpuGauge?.setSample(null)
-                                homeFpsValue?.text = "SUMBER FPS TIDAK TERSEDIA"
+                                homeFpsValue?.text = "PEMBACAAN FPS GAGAL"
                             }
                         }
                     } finally {
@@ -415,6 +424,17 @@ class MainActivity : Activity() {
         finally { try { remote.javaClass.getMethod("destroy").invoke(remote) } catch (_: Exception) { } }
     }
 
+    private fun dashboardFpsUnavailableStatus(packageName: String): String = try {
+        when {
+            !Shizuku.pingBinder() -> "SHIZUKU OFF • AKTIFKAN UNTUK FPS"
+            Shizuku.checkSelfPermission() != PackageManager.PERMISSION_GRANTED -> "IZIN SHIZUKU DIPERLUKAN"
+            packageName == this.packageName -> "FPS NOVA MENUNGGU LAYER AKTIF"
+            else -> "LAYER GAME BELUM TERBACA"
+        }
+    } catch (_: Exception) {
+        "SHIZUKU TIDAK TERSEDIA"
+    }
+
     private fun readGameFpsForDashboard(packageName: String): Int? {
         if (!shizukuIsOn()) return null
         val layers = readDashboardShell("dumpsys SurfaceFlinger --list")?.lineSequence()
@@ -633,9 +653,11 @@ class MainActivity : Activity() {
             }
             addView(label("Performance Monitor", 16f, Color.WHITE, true))
             addView(label("FPS aktual game • pembaruan otomatis", 10f, Color.LTGRAY))
-            homeFpsValue = label("MENUNGGU GAME / SUMBER FPS", 13f, cyan, true)
+            homeFpsValue = label("MENYIAPKAN MONITOR FPS…", 13f, cyan, true)
             addView(homeFpsValue)
-            addView(FpsGraphView(this@MainActivity),
+            homeFpsGraph = FpsGraphView(this@MainActivity)
+            homeFpsGraph?.setFpsSamples(homeFpsHistory.toList())
+            addView(homeFpsGraph,
                 LinearLayout.LayoutParams(-1, 0, 1f))
         }
         lower.addView(graphPanel, LinearLayout.LayoutParams(0, dp(310), 2.1f).apply {
@@ -695,6 +717,7 @@ class MainActivity : Activity() {
         homeMetricHandler.removeCallbacks(homeMetricRefresh)
         homeCpuGauge = null
         homeFpsValue = null
+        homeFpsGraph = null
         settingsPageVisible = false
         val root = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setBackgroundColor(bg); setPadding(dp(10), dp(10), dp(10), dp(10)) }
         val nav = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(8), dp(12), dp(8), dp(12)); background = GradientDrawable().apply { setColor(Color.rgb(5, 12, 22)); cornerRadius = dp(16).toFloat(); setStroke(dp(1), Color.rgb(20, 67, 105)) } }
