@@ -649,6 +649,52 @@ class FloatingPanelService : Service() {
     }
 
 
+    private fun setFpsOverlayEnabled(enabled: Boolean) {
+        if (!enabled) {
+            fpsOverlay?.let { view ->
+                try { wm.removeView(view) } catch (_: Exception) { }
+            }
+            fpsOverlay = null
+            fpsOverlayParams = null
+            return
+        }
+        if (!android.provider.Settings.canDrawOverlays(this)) {
+            android.widget.Toast.makeText(this, "Izinkan tampil di atas aplikasi lain untuk menampilkan FPS.", android.widget.Toast.LENGTH_LONG).show()
+            return
+        }
+        if (fpsOverlay != null) return
+        val view = TextView(this).apply {
+            text = "FPS  " + (fpsValue?.text?.toString() ?: "—")
+            textSize = 13f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(Color.WHITE)
+            setPadding(dp(10), dp(6), dp(10), dp(6))
+            background = GradientDrawable().apply {
+                setColor(Color.argb(190, 5, 18, 28))
+                cornerRadius = dp(8).toFloat()
+                setStroke(dp(1), Color.rgb(0, 190, 230))
+            }
+        }
+        val params = WindowManager.LayoutParams(
+            WindowManager.LayoutParams.WRAP_CONTENT,
+            WindowManager.LayoutParams.WRAP_CONTENT,
+            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE,
+            PixelFormat.TRANSLUCENT
+        ).apply {
+            gravity = Gravity.BOTTOM or Gravity.START
+            x = dp(12)
+            y = dp(24)
+        }
+        try {
+            wm.addView(view, params)
+            fpsOverlay = view
+            fpsOverlayParams = params
+        } catch (_: Exception) {
+            android.widget.Toast.makeText(this, "FPS overlay tidak dapat ditampilkan.", android.widget.Toast.LENGTH_SHORT).show()
+        }
+    }
+
     private fun requestNetworkSample() {
         lastNetworkSampleAt = SystemClock.elapsedRealtime()
         Thread {
