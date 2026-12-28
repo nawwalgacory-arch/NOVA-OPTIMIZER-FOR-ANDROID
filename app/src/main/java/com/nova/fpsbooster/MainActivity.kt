@@ -815,6 +815,15 @@ class MainActivity : Activity() {
         var backgroundMode = prefs.getString("background_mode", "transparent") ?: "transparent"
         var backgroundColor = prefs.getString("background_color_hex", "#09243A") ?: "#09243A"
         var galleryChosen = prefs.getString("gallery_uri", null) != null
+        fun overlayUrl(): String {
+            val base = "https://nawwalgacory-arch.github.io/NOVA-OPTIMIZER-FOR-ANDROID/overlay/"
+            return android.net.Uri.parse(base).buildUpon()
+                .appendQueryParameter("character", character)
+                .appendQueryParameter("bg", if (backgroundMode == "gallery") "transparent" else backgroundMode)
+                .appendQueryParameter("color", backgroundColor)
+                .build().toString()
+        }
+        val urlValue = label("", 12f, Color.WHITE)
 
         content.addView(premiumCard().apply {
             addView(sectionCaption("NOVA AVATAR SYSTEM"))
@@ -832,6 +841,7 @@ class MainActivity : Activity() {
                 characterRow.addView(button((if (character == item.first) "✓ " else "") + item.second) {
                     character = item.first
                     prefs.edit().putString("character", character).apply()
+                    urlValue.text = overlayUrl()
                     refreshCharacters()
                 }, LinearLayout.LayoutParams(0, dp(48), 1f).apply { marginEnd = dp(5) })
             }
@@ -862,8 +872,10 @@ class MainActivity : Activity() {
                             .setItems(names) { _, index ->
                                 backgroundColor = values[index]
                                 prefs.edit().putString("background_color_hex", backgroundColor).apply()
+                                urlValue.text = overlayUrl()
                             }.show()
                     }
+                    urlValue.text = overlayUrl()
                     refreshBackgrounds()
                 }, LinearLayout.LayoutParams(0, dp(48), 1f).apply { marginEnd = dp(5) })
             }
@@ -872,15 +884,6 @@ class MainActivity : Activity() {
         content.addView(backgroundRow)
         content.addView(label("Mode galeri menyimpan gambar di perangkat. Agar gambar ikut tampil lewat URL publik, tahap berikutnya perlu layanan upload/storage; file lokal tidak otomatis bisa dibaca aplikasi live.", 11f, Color.LTGRAY))
 
-        val urlValue = label("", 12f, Color.WHITE)
-        fun overlayUrl(): String {
-            val base = "https://nawwalgacory-arch.github.io/NOVA-OPTIMIZER-FOR-ANDROID/overlay/"
-            return android.net.Uri.parse(base).buildUpon()
-                .appendQueryParameter("character", character)
-                .appendQueryParameter("bg", if (backgroundMode == "gallery") "transparent" else backgroundMode)
-                .appendQueryParameter("color", backgroundColor)
-                .build().toString()
-        }
         val urlCard = premiumCard().apply {
             addView(label("URL UNTUK APK LIVE / BROWSER SOURCE", 16f, Color.WHITE, true))
             addView(urlValue)
