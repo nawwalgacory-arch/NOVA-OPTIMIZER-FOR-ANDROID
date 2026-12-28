@@ -171,6 +171,135 @@ class FloatingPanelService : Service() {
                 topMargin = dp(4); bottomMargin = dp(8)
             })
 
+            // Compact command menu: these open NOVA-owned controls, not game-internal hooks.
+            fun menuButton(caption: String, action: () -> Unit) = Button(this@FloatingPanelService).apply {
+                text = caption
+                isAllCaps = false
+                textSize = 10f
+                setTextColor(Color.WHITE)
+                background = GradientDrawable().apply {
+                    setColor(Color.rgb(10, 31, 52))
+                    cornerRadius = dp(7).toFloat()
+                    setStroke(dp(1), Color.rgb(0, 120, 175))
+                }
+                setOnClickListener { action() }
+            }
+            fun overlayDialog(dialog: android.app.AlertDialog) {
+                dialog.show()
+                dialog.window?.setType(WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY)
+                dialog.window?.setBackgroundDrawableResource(android.R.color.transparent)
+            }
+            fun showSimple(title: String, message: String) {
+                overlayDialog(android.app.AlertDialog.Builder(this@FloatingPanelService)
+                    .setTitle(title).setMessage(message).setPositiveButton("OK", null).create())
+            }
+            fun showResolutionDialog() {
+                val prefs = getSharedPreferences("nova_floating_panel", MODE_PRIVATE)
+                val form = LinearLayout(this@FloatingPanelService).apply {
+                    orientation = LinearLayout.VERTICAL
+                    setPadding(dp(18), dp(8), dp(18), 0)
+                }
+                fun field(hint: String, key: String, fallback: String): android.widget.EditText {
+                    val input = android.widget.EditText(this@FloatingPanelService).apply {
+                        this.hint = hint
+                        inputType = android.text.InputType.TYPE_CLASS_NUMBER
+                        setText(prefs.getString(key, fallback))
+                        setTextColor(Color.WHITE)
+                    }
+                    form.addView(input)
+                    return input
+                }
+                val widthInput = field("X / Width (px)", "profile_width", "")
+                val heightInput = field("Y / Height (px)", "profile_height", "")
+                val dpiInput = field("DPI", "profile_dpi", "")
+                overlayDialog(android.app.AlertDialog.Builder(this@FloatingPanelService)
+                    .setTitle("RESOLUTION SCALE")
+                    .setView(form)
+                    .setNeutralButton("RESET") { _, _ ->
+                        prefs.edit().remove("profile_width").remove("profile_height").remove("profile_dpi").apply()
+                        showSimple("RESET", "Profil resolusi NOVA direset. Resolusi sistem Android tidak diubah.")
+                    }
+                    .setNegativeButton("CANCEL", null)
+                    .setPositiveButton("SAVE PROFILE") { _, _ ->
+                        prefs.edit().putString("profile_width", widthInput.text.toString())
+                            .putString("profile_height", heightInput.text.toString())
+                            .putString("profile_dpi", dpiInput.text.toString()).apply()
+                        showSimple("TERSIMPAN", "Profil X/Y/DPI tersimpan di NOVA. Perubahan resolusi sistem belum diterapkan.")
+                    }.create())
+            }
+            fun showSensitivityDialog() {
+                val prefs = getSharedPreferences("nova_floating_panel", MODE_PRIVATE)
+                val form = LinearLayout(this@FloatingPanelService).apply {
+                    orientation = LinearLayout.VERTICAL
+                    setPadding(dp(18), dp(8), dp(18), 0)
+                }
+                fun sensitivityAxis(axis: String, key: String) {
+                    val label = TextView(this@FloatingPanelService).apply {
+                        setTextColor(Color.WHITE); textSize = 12f
+                    }
+                    val seek = SeekBar(this@FloatingPanelService).apply {
+                        max = 200; progress = prefs.getInt(key, 100).coerceIn(0, 200)
+                        setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                            override fun onProgressChanged(s: SeekBar?, value: Int, fromUser: Boolean) {
+                                label.text = "$axis  $value"
+                                if (fromUser) prefs.edit().putInt(key, value).apply()
+                            }
+                            override fun onStartTrackingTouch(s: SeekBar?) {}
+                            override fun onStopTrackingTouch(s: SeekBar?) {}
+                        })
+                    }
+                    label.text = "$axis  ${seek.progress}"
+                    form.addView(label); form.addView(seek)
+                }
+                sensitivityAxis("SENSITIVITY X", "sensitivity_x")
+                sensitivityAxis("SENSITIVITY Y", "sensitivity_y")
+                overlayDialog(android.app.AlertDialog.Builder(this@FloatingPanelService)
+                    .setTitle("SENSITIVITY SETTINGS")
+                    .setView(form)
+                    .setPositiveButton("DONE", null).create())
+            }
+            fun showCrosshairDialog() {
+                val prefs = getSharedPreferences("nova_floating_panel", MODE_PRIVATE)
+                val options = arrayOf("Dot", "Plus", "X", "Circle")
+                val current = prefs.getString("crosshair_style", "Dot") ?: "Dot"
+                val selected = options.indexOf(current).coerceAtLeast(0)
+                overlayDialog(android.app.AlertDialog.Builder(this@FloatingPanelService)
+                    .setTitle("CROSSHAIR ASSISTANT")
+                    .setSingleChoiceItems(options, selected) { dialog, which ->
+                        prefs.edit().putString("crosshair_style", options[which]).apply()
+                        dialog.dismiss()
+                        showSimple("CROSSHAIR", "Pilihan ${options[which]} tersimpan sebagai preferensi NOVA.")
+                    }
+                    .setNegativeButton("CLOSE", null).create())
+            }
+            val commandGrid = GridLayout(this@FloatingPanelService).apply {
+                columnCount = 2
+                rowCount = 4
+            }
+            val commands = listOf(
+                "GENERAL SETTINGS" to { showSimple("GENERAL SETTINGS", "Pengaturan panel dan preferensi NOVA.") },
+                "LOCK ORIENTATION" to { showSimple("LOCK ORIENTATION", "Penguncian orientasi sistem tidak tersedia dari panel ini pada perangkat ini.") },
+                "SHOW TOUCH" to { showSimple("SHOW TOUCH", "Indikator sentuhan Android dikelola melalui Opsi Developer.") },
+                "CROSSHAIR ASSISTANT" to { showCrosshairDialog() },
+                "SENSITIVITY SETTINGS" to { showSensitivityDialog() },
+                "RESOLUTION SCALE" to { showResolutionDialog() },
+                "RETURN TO APP" to {
+                    try {
+                        val launch = packageManager.getLaunchIntentForPackage(packageName)
+                        launch?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                        if (launch != null) startActivity(launch)
+                    } catch (_: Exception) {}
+                },
+                "TURN OFF PANEL" to { stopSelf() }
+            )
+            commands.forEach { (caption, action) ->
+                commandGrid.addView(menuButton(caption, action), GridLayout.LayoutParams().apply {
+                    width = dp(143); height = dp(34)
+                    setMargins(dp(2), dp(2), dp(2), dp(2))
+                })
+            }
+            addView(commandGrid)
+
             val boostPrefs = getSharedPreferences("nova_floating_panel", MODE_PRIVATE)
             var boostEnabled = boostPrefs.getBoolean("boost_enabled", false)
             val boostButton = Button(this@FloatingPanelService).apply {
