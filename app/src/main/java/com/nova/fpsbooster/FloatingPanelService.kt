@@ -802,6 +802,9 @@ class FloatingPanelService : Service() {
             batteryRow.addView(batteryValue)
             detailsHost.addView(batteryRow)
 
+            data class CleanerCandidate(val path: String, val kind: String, val sizeKb: Long)
+            val cleanerCandidates = mutableListOf<CleanerCandidate>()
+            val cleanerChecks = mutableListOf<android.widget.CheckBox>()
             val cleanerDetails = LinearLayout(this@FloatingPanelService).apply {
                 orientation = LinearLayout.VERTICAL
                 setPadding(dp(9), dp(8), dp(9), dp(8))
@@ -813,10 +816,13 @@ class FloatingPanelService : Service() {
                 visibility = View.GONE
             }
             val cleanerResult = TextView(this@FloatingPanelService).apply {
-                text = "Siap. Scan folder kosong dan cache sistem dari sini tanpa keluar dari game."
+                text = "Scan file sementara, APK lama, dan folder kosong dari panel ini. Game tetap terbuka."
                 textSize = 10f
                 setTextColor(Color.LTGRAY)
                 setPadding(0, dp(4), 0, dp(7))
+            }
+            val cleanerItems = LinearLayout(this@FloatingPanelService).apply {
+                orientation = LinearLayout.VERTICAL
             }
             cleanerDetails.addView(TextView(this@FloatingPanelService).apply {
                 text = "PEMBERSIHAN DI DALAM GAME"
@@ -825,6 +831,7 @@ class FloatingPanelService : Service() {
                 setTextColor(Color.rgb(0, 195, 230))
             })
             cleanerDetails.addView(cleanerResult)
+            cleanerDetails.addView(cleanerItems)
             fun cleanerActionButton(caption: String, action: () -> Unit) =
                 Button(this@FloatingPanelService).apply {
                     text = caption
@@ -838,40 +845,120 @@ class FloatingPanelService : Service() {
                     }
                     setOnClickListener { action() }
                 }
-            cleanerDetails.addView(cleanerActionButton("PINDAI FOLDER KOSONG") {
-                val ready = try {
-                    Shizuku.pingBinder() && Shizuku.checkSelfPermission() == android.content.pm.PackageManager.PERMISSION_GRANTED
-                } catch (_: Exception) { false }
-                if (!ready) {
+            fun cleanerShizukuReady(): Boolean = try {
+                Shizuku.pingBinder() && Shizuku.checkSelfPermission() == android.content.pm.PackageManager.PERMISSION_GRANTED
+            } catch (_: Exception) { false }
+            fun cleanerShellQuote(value: String): String = "'" + value.replace("'", "'\\''") + "'"
+            val deleteSelectedButton = cleanerActionButton("HAPUS ITEM YANG DIPILIH") {
+                val selected = cleanerChecks.mapIndexedNotNull { index, check ->
+                    if (check.isChecked) cleanerCandidates.getOrNull(index) else null
+                }
+                if (selected.isEmpty()) {
+                    cleanerResult.text = "Pilih minimal satu file atau folder kosong terlebih dahulu."
+                } else if (!cleanerShizukuReady()) {
+                    cleanerResult.text = "Shizuku tidak aktif. Tidak ada file yang dihapus."
+                } else {
+                    val description = selected.joinToString("\n") { it.path }.take(1200)
+                    val dialog = android.app.AlertDialog.Builder(this@FloatingPanelService)
+                        .setTitle("KONFIRMASI PEMBERSIHAN")
+                        .setMessage("Item berikut akan dihapus permanen:\n\n$description\n\nPastikan tidak ada file penting yang dipilih.")
+                        .setNegativeButton("BATAL", null)
+                        .setPositiveButton("HAPUS TERPILIH", null)
+                        .create()
+                    dialog.setOnShowListener {
+                        dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                            dialog.dismiss()
+                            cleanerResult.text = "Menghapus item yang dipilih…"
+                            Thread {
+                                var deleted = 0
+                                val failures = mutableListOf<String>()
+                                selected.forEach { item ->
+                                    val command = if (item.kind == "FOLDER KOSONG") {
+                                        "rmdir -- \${cleanerShellQuote(item.path)}"
+                                    } else {
+                                        "rm -- \${cleanerShellQuote(item.path)}"
+                                    }
+                                    val result = runShizukuCommand("$command; echo NOVA_DELETE_EXIT:\\$?")
+                                    if (result?.contains("NOVA_DELETE_EXIT:0") == true) deleted++ else failures.add(item.path)
+                                }
+                                handler.post {
+                                    cleanerResult.text = "Terhapus: $deleted dari \${selected.size} item." +
+                                        if (failures.isEmpty()) " Scan ulang untuk memperbarui daftar." else "\nGagal: " + failures.take(5).joinToString(", ")
+                                    cleanerItems.removeAllViews()
+                                    cleanerChecks.clear()
+                                    cleanerCandidates.clear()
+                                }
+                            }.start()
+                        }
+                    }
+                    dialog.window?.setType(WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY)
+                    dialog.show()
+                }
+            }
+            deleteSelectedButton.visibility = View.GONE
+            cleanerDetails.addView(deleteSelectedButton)
+            cleanerDetails.addView(cleanerActionButton("PINDAI FILE SISA & FOLDER") {
+                if (!cleanerShizukuReady()) {
                     cleanerResult.text = "Shizuku belum aktif. Aktifkan melalui NOVA Settings."
                 } else {
-                    cleanerResult.text = "Memindai folder kosong pada Download, Documents, DCIM, Pictures, Movies, dan Music…"
+                    cleanerResult.text = "Memindai folder kosong, file sementara, backup, log, dan APK lama…"
+                    cleanerItems.removeAllViews()
+                    cleanerChecks.clear()
+                    cleanerCandidates.clear()
+                    deleteSelectedButton.visibility = View.GONE
                     Thread {
-                        val scan = runShizukuCommand("for d in /sdcard/Download /sdcard/Documents /sdcard/DCIM /sdcard/Pictures /sdcard/Movies /sdcard/Music; do [ -d \$d ] && find \$d -type d -empty -print 2>/dev/null; done | head -80")
-                        handler.post {
-                            val paths = scan.orEmpty().lineSequence()
-                                .filter { it.startsWith("/sdcard/") && !it.contains("/Android/data/") && !it.contains("/Android/obb/") }
-                                .take(40).toList()
-                            cleanerResult.text = when {
-                                scan == null -> "Scan gagal. Periksa koneksi dan izin Shizuku."
-                                paths.isEmpty() -> "Tidak ditemukan folder kosong di lokasi bersama yang dapat dipindai. Folder privat aplikasi dilindungi Android."
-                                else -> "Ditemukan " + paths.size + " folder kosong untuk ditinjau:\n" + paths.joinToString("\n") +
-                                    "\nBelum ada yang dihapus. Tinjau lokasi melalui pengelola file sebelum menghapus."
+                        val emptyOutput = runShizukuCommand("for d in /sdcard/Download /sdcard/Documents /sdcard/DCIM /sdcard/Pictures /sdcard/Movies /sdcard/Music; do [ -d \\$d ] && find \\$d -type d -empty -print 2>/dev/null; done | head -60")
+                        val tempOutput = runShizukuCommand("for d in /sdcard/Download /sdcard/Documents /sdcard/DCIM /sdcard/Pictures /sdcard/Movies /sdcard/Music; do [ -d \\$d ] && find \\$d -type f \\\\( -iname '*.tmp' -o -iname '*.temp' -o -iname '*.bak' -o -iname '*.old' -o -iname '*.log' \\\\) -exec du -k {} + 2>/dev/null; done | head -60")
+                        val apkOutput = runShizukuCommand("find /sdcard/Download -type f -iname '*.apk' -exec du -k {} + 2>/dev/null | head -30")
+                        val found = mutableListOf<CleanerCandidate>()
+                        emptyOutput.orEmpty().lineSequence().map { it.trim() }
+                            .filter { it.startsWith("/sdcard/") && !it.contains("/Android/data/") && !it.contains("/Android/obb/") }
+                            .forEach { found.add(CleanerCandidate(it, "FOLDER KOSONG", 0L)) }
+                        fun addDuResults(output: String?, kind: String) {
+                            output.orEmpty().lineSequence().forEach { line ->
+                                val trimmed = line.trim()
+                                val split = trimmed.indexOf(' ')
+                                if (split > 0) {
+                                    val size = trimmed.substring(0, split).toLongOrNull() ?: 0L
+                                    val file = trimmed.substring(split).trim()
+                                    if (file.startsWith("/sdcard/") && !file.contains("/Android/data/") &&
+                                        !file.contains("/Android/obb/") && file.isNotBlank()) {
+                                        found.add(CleanerCandidate(file, kind, size))
+                                    }
+                                }
                             }
+                        }
+                        addDuResults(tempOutput, "FILE SEMENTARA")
+                        addDuResults(apkOutput, "APK LAMA")
+                        val unique = found.distinctBy { it.path }.take(100)
+                        handler.post {
+                            cleanerCandidates.addAll(unique)
+                            unique.forEach { item ->
+                                val check = android.widget.CheckBox(this@FloatingPanelService).apply {
+                                    text = item.kind + " • " + if (item.sizeKb > 0L) "\${item.sizeKb} KB" else "0 KB" +
+                                        "\n" + item.path
+                                    textSize = 9f
+                                    setTextColor(Color.WHITE)
+                                    buttonTintList = android.content.res.ColorStateList.valueOf(Color.rgb(0, 195, 225))
+                                    setPadding(0, dp(2), 0, dp(2))
+                                }
+                                cleanerChecks.add(check)
+                                cleanerItems.addView(check)
+                            }
+                            val totalKb = unique.sumOf { it.sizeKb }
+                            cleanerResult.text = "Ditemukan \${unique.size} item • perkiraan \${totalKb / 1024} MB. Pilih item yang memang tidak diperlukan. Android/data dan data privat aplikasi tidak dipindai."
+                            deleteSelectedButton.visibility = if (unique.isEmpty()) View.GONE else View.VISIBLE
                         }
                     }.start()
                 }
             })
             cleanerDetails.addView(cleanerActionButton("BERSIHKAN CACHE SISTEM") {
-                val ready = try {
-                    Shizuku.pingBinder() && Shizuku.checkSelfPermission() == android.content.pm.PackageManager.PERMISSION_GRANTED
-                } catch (_: Exception) { false }
-                if (!ready) {
+                if (!cleanerShizukuReady()) {
                     cleanerResult.text = "Shizuku belum aktif. Cache sistem tidak dijalankan."
                 } else {
                     cleanerResult.text = "Android sedang memangkas cache yang dinilai aman…"
                     Thread {
-                        val output = runShizukuCommand("echo NOVA_BEFORE; df -k /data; pm trim-caches 2G; echo NOVA_TRIM_EXIT:$?; echo NOVA_AFTER; df -k /data")
+                        val output = runShizukuCommand("echo NOVA_BEFORE; df -k /data; pm trim-caches 2G; echo NOVA_TRIM_EXIT:\\$?; echo NOVA_AFTER; df -k /data")
                         val exitCode = output?.let { Regex("NOVA_TRIM_EXIT:(\\d+)").find(it)?.groupValues?.getOrNull(1)?.toIntOrNull() }
                         fun availableKb(marker: String): Long? {
                             val section = output?.substringAfter(marker, "") ?: return null
@@ -883,7 +970,7 @@ class FloatingPanelService : Service() {
                         val freed = if (before != null && after != null) ((after - before).coerceAtLeast(0L) * 1024L) else 0L
                         handler.post {
                             cleanerResult.text = if (exitCode == 0) {
-                                "Pembersihan cache selesai. Ruang kosong bertambah " + (freed / 1048576L) + " MB. Android hanya memangkas cache yang dinilai aman; data game dan file pribadi tidak disentuh."
+                                "Pembersihan cache selesai. Ruang kosong bertambah " + (freed / 1048576L) + " MB. Data game dan file pribadi tidak disentuh."
                             } else "Pembersihan gagal. Pastikan Shizuku aktif dan izin NOVA diberikan."
                         }
                     }.start()
