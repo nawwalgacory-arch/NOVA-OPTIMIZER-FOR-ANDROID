@@ -1953,7 +1953,7 @@ class FloatingPanelService : Service() {
                 val actualPresent = columns[1].toLongOrNull() ?: return@mapNotNull null
                 val frameReady = columns[2].toLongOrNull() ?: return@mapNotNull null
                 if (desiredPresent < 0L || frameReady < 0L) null else actualPresent.takeIf { it > 0L }
-            }.distinct().sorted().takeLast(90)
+            }.toList().distinct().sorted().takeLast(90)
             if (timestamps.size < 2) continue
 
             val newestFrameNs = timestamps.last()
