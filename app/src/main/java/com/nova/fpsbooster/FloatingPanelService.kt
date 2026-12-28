@@ -710,7 +710,7 @@ class FloatingPanelService : Service() {
             })
             val grid = GridLayout(this@FloatingPanelService).apply {
                 columnCount = 2
-                rowCount = 1
+                rowCount = 2
             }
             fun tile(title: String, initial: String): TextView {
                 val box = LinearLayout(this@FloatingPanelService).apply {
@@ -742,6 +742,7 @@ class FloatingPanelService : Service() {
             }
             fpsValue = tile("FPS", "MENGUKUR…")
             cpuValue = tile("CPU", "MEMBACA…")
+            ramValue = tile("RAM", "MEMBACA…")
             addView(grid)
 
             val clockRow = LinearLayout(this@FloatingPanelService).apply {
