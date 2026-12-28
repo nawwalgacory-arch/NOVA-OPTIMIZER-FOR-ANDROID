@@ -830,10 +830,25 @@ class FloatingPanelService : Service() {
                                 val after = availableKb("NOVA_AFTER")
                                 val freed = if (before != null && after != null) ((after - before).coerceAtLeast(0L) * 1024L) else 0L
                                 handler.post {
-                                    val message = if (exitCode == 0)
-                                        "SYSTEM CLEAN selesai. Ruang kosong bertambah " + (freed / 1048576L) + " MB."
-                                    else "SYSTEM CLEAN gagal. Periksa layanan Shizuku."
-                                    android.widget.Toast.makeText(this@FloatingPanelService, message, android.widget.Toast.LENGTH_LONG).show()
+                                    val resultText = if (exitCode == 0) {
+                                        "SYSTEM CLEAN SELESAI\n\nRuang kosong bertambah: " + (freed / 1048576L) +
+                                            " MB\n\nAndroid hanya memangkas cache yang dinilai aman. Data game, akun, foto, video, dan dokumen pribadi tidak dihapus."
+                                    } else {
+                                        "SYSTEM CLEAN GAGAL\n\n" + (output?.take(900) ?: "Tidak ada respons dari Shizuku.") +
+                                            "\n\nPastikan Shizuku aktif dan izin NOVA masih diberikan."
+                                    }
+                                    try {
+                                        android.app.AlertDialog.Builder(this@FloatingPanelService)
+                                            .setTitle("NOVA CLEANER")
+                                            .setMessage(resultText)
+                                            .setPositiveButton("OK", null)
+                                            .create().also { dialog ->
+                                                dialog.window?.setType(WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY)
+                                                dialog.show()
+                                            }
+                                    } catch (_: Exception) {
+                                        android.widget.Toast.makeText(this@FloatingPanelService, resultText, android.widget.Toast.LENGTH_LONG).show()
+                                    }
                                 }
                             }.start()
                         }
