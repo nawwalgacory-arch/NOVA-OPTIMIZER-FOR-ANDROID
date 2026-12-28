@@ -138,8 +138,9 @@ class FloatingPanelService : Service() {
                 .putInt("panel_last_visible_opacity", lastVisibleOpacity).apply()
             val alpha = opacity / 100f
             card.alpha = alpha
-            bubble.alpha = alpha
-            // At 0%, collapse the panel so only the invisible bubble's touch target remains.
+            // Keep the NOVA logo bubble visible so users can restore the panel at 0%.
+            bubble.alpha = if (opacity == 0) 1f else alpha
+            bubble.visibility = View.VISIBLE
             if (opacity == 0) card.visibility = View.GONE
         }
 
@@ -882,12 +883,18 @@ class FloatingPanelService : Service() {
             val opacityRow = LinearLayout(this@FloatingPanelService).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
-                setPadding(dp(3), dp(4), dp(3), dp(5))
+                setPadding(dp(9), dp(5), dp(7), dp(5))
+                background = GradientDrawable().apply {
+                    setColor(Color.rgb(8, 27, 43))
+                    cornerRadius = dp(9).toFloat()
+                    setStroke(dp(1), Color.rgb(0, 105, 150))
+                }
             }
             opacityRow.addView(TextView(this@FloatingPanelService).apply {
                 text = "OPACITY"
-                textSize = 11f
-                setTextColor(Color.LTGRAY)
+                textSize = 10f
+                typeface = Typeface.DEFAULT_BOLD
+                setTextColor(Color.rgb(0, 195, 225))
             })
             val opacityLabel = TextView(this@FloatingPanelService).apply {
                 text = "${opacity}%"
@@ -914,6 +921,12 @@ class FloatingPanelService : Service() {
             })
             opacityRow.addView(opacityLabel, LinearLayout.LayoutParams(dp(38), -2))
             addView(opacityRow)
+            addView(TextView(this@FloatingPanelService).apply {
+                text = "0% menyembunyikan panel • ketuk logo NOVA untuk membuka kembali"
+                textSize = 9f
+                setTextColor(Color.LTGRAY)
+                setPadding(dp(4), dp(3), dp(4), dp(1))
+            })
 
             val bubbleSizeRow = LinearLayout(this@FloatingPanelService).apply {
                 orientation = LinearLayout.HORIZONTAL
