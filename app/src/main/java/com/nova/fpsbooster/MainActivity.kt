@@ -32,6 +32,8 @@ import android.text.InputType
 import android.text.Editable
 import android.text.TextWatcher
 import android.view.View
+import android.view.FrameMetrics
+import android.view.Window
 import android.view.Gravity
 import android.widget.Button
 import android.widget.EditText
@@ -64,6 +66,20 @@ class MainActivity : Activity() {
     private val homeMetricHandler = Handler(Looper.getMainLooper())
     private val homeMetricBusy = java.util.concurrent.atomic.AtomicBoolean(false)
     private var monitorMetricRefresh: Runnable? = null
+    private val appFrameTimes = java.util.ArrayDeque<Long>()
+    @Volatile private var appWindowFps: Int? = null
+    private val appFrameMetricsListener = Window.OnFrameMetricsAvailableListener { _, metrics, _ ->
+        if (Build.VERSION.SDK_INT >= 24 && metrics.getMetric(FrameMetrics.TOTAL_DURATION) > 0L) {
+            val now = System.nanoTime()
+            synchronized(appFrameTimes) {
+                appFrameTimes.addLast(now)
+                val cutoff = now - 1_000_000_000L
+                while (appFrameTimes.isNotEmpty() && appFrameTimes.peekFirst() < cutoff) appFrameTimes.removeFirst()
+                appWindowFps = appFrameTimes.size.coerceIn(0, 240).takeIf { it > 0 }
+            }
+        }
+    }
+    private fun readAppWindowFps(): Int? = synchronized(appFrameTimes) { appWindowFps }
     private val homeMetricRefresh = object : Runnable {
         override fun run() {
             if (!dashboardVisible || isFinishing) return
@@ -73,7 +89,7 @@ class MainActivity : Activity() {
                         val cpu = readCpuUsagePercent()
                         // Keep the dashboard FPS monitor active in NOVA when no game is selected.
                         val fpsTarget = packageName
-                        val fps = readGameFpsForDashboard(fpsTarget)
+                        val fps = readAppWindowFps() ?: readGameFpsForDashboard(fpsTarget)
                         homeMetricHandler.post {
                             if (dashboardVisible && !isFinishing) {
                                 homeCpuGauge?.setSample(cpu)
@@ -158,10 +174,20 @@ class MainActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
+        if (Build.VERSION.SDK_INT >= 24) {
+            window.addOnFrameMetricsAvailableListener(appFrameMetricsListener, homeMetricHandler)
+        }
         if (settingsPageVisible) showSettingsPage()
     }
 
     override fun onPause() {
+        if (Build.VERSION.SDK_INT >= 24) {
+            try { window.removeOnFrameMetricsAvailableListener(appFrameMetricsListener) } catch (_: Exception) { }
+        }
+        synchronized(appFrameTimes) {
+            appFrameTimes.clear()
+            appWindowFps = null
+        }
         super.onPause()
     }
 
@@ -1287,7 +1313,7 @@ class MainActivity : Activity() {
                 val task = this
                 if (monitorBusy.compareAndSet(false, true)) {
                     Thread {
-                        val fps = try { readGameFpsForDashboard(packageName) } catch (_: Exception) { null }
+                        val fps = try { readAppWindowFps() ?: readGameFpsForDashboard(packageName) } catch (_: Exception) { null }
                         homeMetricHandler.post {
                             if (monitorMetricRefresh === task && !isFinishing) {
                                 liveFpsValue.text = fps?.let { "FPS NOVA  •  $it FPS" }
