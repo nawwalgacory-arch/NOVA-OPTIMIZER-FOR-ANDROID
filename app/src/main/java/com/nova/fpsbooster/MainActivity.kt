@@ -82,6 +82,9 @@ class MainActivity : Activity() {
                                     homeFpsGraph?.setFpsSamples(homeFpsHistory.toList())
                                     homeFpsValue?.text = "$fps FPS • LIVE"
                                 } else {
+                                    // Clear the graph when no fresh frame samples are available.
+                                    homeFpsHistory.clear()
+                                    homeFpsGraph?.setFpsSamples(emptyList())
                                     homeFpsValue?.text = dashboardFpsUnavailableStatus(fpsTarget)
                                 }
                             }
@@ -444,10 +447,15 @@ class MainActivity : Activity() {
         for (layer in layers) {
             val safeLayer = layer.replace("'", "'\\''")
             val output = readDashboardShell("dumpsys SurfaceFlinger --latency '$safeLayer'") ?: continue
+            // Skip the display-period header and malformed rows; only full frame rows count.
             val times = output.lineSequence().mapNotNull { line ->
-                line.trim().split(Regex("\\s+")).mapNotNull { it.toLongOrNull() }.getOrNull(1)?.takeIf { it > 0L }
-            }.distinct().toList().takeLast(60)
+                val values = line.trim().split(Regex("\\s+")).mapNotNull { it.toLongOrNull() }
+                if (values.size < 3) null else values[1].takeIf { it > 0L }
+            }.distinct().sorted().takeLast(60)
             if (times.size >= 2) {
+                // Do not present an old buffer as a live reading after rendering stops.
+                val ageNs = System.nanoTime() - times.last()
+                if (ageNs < 0L || ageNs > java.util.concurrent.TimeUnit.SECONDS.toNanos(3)) continue
                 val elapsed = times.last() - times.first()
                 if (elapsed > 0L) {
                     val fps = (((times.size - 1) * 1_000_000_000.0) / elapsed).toInt()
