@@ -1331,11 +1331,4 @@ class MainActivity : Activity() {
         const val EXTRA_OPEN_CLEANER = "nova_open_cleaner"
     }
 
-    private fun createRandomKey(): String {
-        val alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
-        val bytes = ByteArray(20)
-        random.nextBytes(bytes)
-        return bytes.map { alphabet[(it.toInt() and 0xff) % alphabet.length] }
-            .joinToString("").chunked(5).joinToString("-")
-    }
 }
