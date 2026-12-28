@@ -1102,7 +1102,7 @@ class FloatingPanelService : Service() {
                 }
                 addView(clockValue)
             }
-            detailsHost.addView(clockRow)
+            telemetryCard.addView(clockRow)
             val batteryRow = LinearLayout(this@FloatingPanelService).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
@@ -1120,7 +1120,37 @@ class FloatingPanelService : Service() {
                 setTextColor(Color.rgb(90, 235, 105))
             }
             batteryRow.addView(batteryValue)
-            detailsHost.addView(batteryRow)
+            telemetryCard.addView(batteryRow)
+            val clockVisible = panelPrefs.getBoolean("hud_show_clock", true)
+            val batteryVisible = panelPrefs.getBoolean("hud_show_battery", true)
+            clockRow.visibility = if (clockVisible) View.VISIBLE else View.GONE
+            batteryRow.visibility = if (batteryVisible) View.VISIBLE else View.GONE
+
+            fun addSystemInfoVisibilityControl(label: String, key: String, target: View) {
+                val row = LinearLayout(this@FloatingPanelService).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    gravity = Gravity.CENTER_VERTICAL
+                    setPadding(dp(3), dp(1), dp(3), dp(1))
+                }
+                row.addView(TextView(this@FloatingPanelService).apply {
+                    text = label
+                    textSize = 9f
+                    typeface = Typeface.DEFAULT_BOLD
+                    setTextColor(Color.rgb(175, 205, 220))
+                }, LinearLayout.LayoutParams(0, -2, 1f))
+                row.addView(android.widget.Switch(this@FloatingPanelService).apply {
+                    isChecked = panelPrefs.getBoolean(key, true)
+                    thumbTintList = android.content.res.ColorStateList.valueOf(Color.WHITE)
+                    trackTintList = android.content.res.ColorStateList.valueOf(Color.rgb(0, 135, 190))
+                    setOnCheckedChangeListener { _, checked ->
+                        panelPrefs.edit().putBoolean(key, checked).apply()
+                        target.visibility = if (checked) View.VISIBLE else View.GONE
+                    }
+                })
+                telemetryCard.addView(row)
+            }
+            addSystemInfoVisibilityControl("SHOW CLOCK", "hud_show_clock", clockRow)
+            addSystemInfoVisibilityControl("SHOW BATTERY", "hud_show_battery", batteryRow)
 
             data class CleanerCandidate(val path: String, val kind: String, val sizeKb: Long)
             val cleanerCandidates = mutableListOf<CleanerCandidate>()
