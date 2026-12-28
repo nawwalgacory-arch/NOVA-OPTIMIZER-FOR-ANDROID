@@ -912,7 +912,7 @@ class FloatingPanelService : Service() {
                         val emptyOutput = runShizukuCommand("for d in /sdcard/Download /sdcard/Documents /sdcard/DCIM /sdcard/Pictures /sdcard/Movies /sdcard/Music; do [ -d \$d ] && find \$d -type d -empty -print 2>/dev/null; done | head -60")
                         val tempOutput = runShizukuCommand("for d in /sdcard/Download /sdcard/Documents /sdcard/DCIM /sdcard/Pictures /sdcard/Movies /sdcard/Music; do [ -d \"\$d\" ] && for pattern in '*.tmp' '*.temp' '*.bak' '*.old' '*.log'; do find \"\$d\" -type f -iname \"\$pattern\" -exec du -k {} + 2>/dev/null; done; done | head -60")
                         val apkOutput = runShizukuCommand("find /sdcard/Download -type f -iname '*.apk' -exec du -k {} + 2>/dev/null | head -30")
-                        val orphanOutput = runShizukuCommand("for d in /sdcard/Android/data/*; do [ -d \"\\$d\" ] || continue; p=$(basename \"\\$d\"); if ! pm path \"\\$p\" >/dev/null 2>&1; then du -sk \"\\$d\" 2>/dev/null; fi; done | head -30")
+                        val orphanOutput = runShizukuCommand("for d in /sdcard/Android/data/*; do [ -d \"\$d\" ] || continue; p=$(basename \"\$d\"); if ! pm path \"\$p\" >/dev/null 2>&1; then du -sk \"\$d\" 2>/dev/null; fi; done | head -30")
                         val found = mutableListOf<CleanerCandidate>()
                         emptyOutput.orEmpty().lineSequence().map { it.trim() }
                             .filter { it.startsWith("/sdcard/") && !it.contains("/Android/data/") && !it.contains("/Android/obb/") }
