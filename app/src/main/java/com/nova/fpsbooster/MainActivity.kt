@@ -67,7 +67,9 @@ class MainActivity : Activity() {
             if (homeMetricBusy.compareAndSet(false, true)) {
                 Thread {
                     val cpu = readCpuUsagePercent()
-                    val fps = selectedPackage?.let { readGameFpsForDashboard(it) }
+                    // Keep the dashboard FPS monitor active in NOVA when no game is selected.
+                    val fpsTarget = selectedPackage ?: packageName
+                    val fps = readGameFpsForDashboard(fpsTarget)
                     homeMetricHandler.post {
                         if (dashboardVisible) {
                             homeCpuGauge?.setSample(cpu)
