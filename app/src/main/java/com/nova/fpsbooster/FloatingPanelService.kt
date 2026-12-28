@@ -27,12 +27,9 @@ class FloatingPanelService : Service() {
     private var cpuValue: TextView? = null
     private var batteryValue: TextView? = null
     private var boostStatusValue: TextView? = null
-    private var pingValue: TextView? = null
-    private var signalValue: TextView? = null
     private var clockValue: TextView? = null
     private var fpsOverlay: TextView? = null
     private var fpsOverlayParams: WindowManager.LayoutParams? = null
-    private var lastNetworkSampleAt = 0L
     private var targetPackage: String? = null
     private var previousCpu: LongArray? = null
     private val fpsReadInProgress = AtomicBoolean(false)
@@ -49,7 +46,6 @@ class FloatingPanelService : Service() {
             fpsOverlay?.text = "FPS  " + (fpsValue?.text?.toString() ?: "—")
             cpuValue?.text = readCpuUsage()?.let { it.toString() + "%" } ?: "MEMBACA…"
             requestFpsSample()
-            if (SystemClock.elapsedRealtime() - lastNetworkSampleAt >= 10_000L) requestNetworkSample()
             handler.postDelayed(this, 2000L)
         }
     }
@@ -185,9 +181,9 @@ class FloatingPanelService : Service() {
                 setOnClickListener { action() }
             }
             fun overlayDialog(dialog: android.app.AlertDialog) {
-                dialog.show()
                 dialog.window?.setType(WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY)
                 dialog.window?.setBackgroundDrawableResource(android.R.color.transparent)
+                dialog.show()
             }
             fun showSimple(title: String, message: String) {
                 overlayDialog(android.app.AlertDialog.Builder(this@FloatingPanelService)
@@ -371,7 +367,7 @@ class FloatingPanelService : Service() {
             cpuValue = tile("CPU", "MEMBACA…")
             addView(grid)
 
-            val networkRow = LinearLayout(this@FloatingPanelService).apply {
+            val clockRow = LinearLayout(this@FloatingPanelService).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
                 setPadding(dp(5), dp(5), dp(5), dp(5))
@@ -380,13 +376,6 @@ class FloatingPanelService : Service() {
                     textSize = 10f
                     setTextColor(Color.LTGRAY)
                 }, LinearLayout.LayoutParams(0, -2, 1f))
-                pingValue = TextView(this@FloatingPanelService).apply {
-                    text = "N/A"
-                    textSize = 12f
-                    typeface = Typeface.DEFAULT_BOLD
-                    setTextColor(Color.rgb(0, 190, 255))
-                }
-                addView(pingValue)
                 clockValue = TextView(this@FloatingPanelService).apply {
                     text = "--:--"
                     textSize = 12f
@@ -395,8 +384,7 @@ class FloatingPanelService : Service() {
                 }
                 addView(clockValue)
             }
-            addView(networkRow)
-
+            addView(clockRow)
             val batteryRow = LinearLayout(this@FloatingPanelService).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
@@ -820,33 +808,6 @@ class FloatingPanelService : Service() {
         } catch (_: Exception) {
             android.widget.Toast.makeText(this, "FPS overlay tidak dapat ditampilkan.", android.widget.Toast.LENGTH_SHORT).show()
         }
-    }
-
-    private fun requestNetworkSample() {
-        lastNetworkSampleAt = SystemClock.elapsedRealtime()
-        Thread {
-            val ping = try {
-                val started = SystemClock.elapsedRealtime()
-                val connection = java.net.URL("https://www.cloudflare.com/cdn-cgi/trace").openConnection() as java.net.HttpURLConnection
-                connection.connectTimeout = 1800
-                connection.readTimeout = 1800
-                connection.requestMethod = "GET"
-                connection.connect()
-                val code = connection.responseCode
-                connection.disconnect()
-                if (code in 200..399) (SystemClock.elapsedRealtime() - started).coerceAtLeast(1L) else null
-            } catch (_: Exception) { null }
-            val signal = try {
-                @Suppress("DEPRECATION")
-                val info = (applicationContext.getSystemService(WIFI_SERVICE) as android.net.wifi.WifiManager).connectionInfo
-                val rssi = info?.rssi ?: -127
-                if (info != null && info.networkId != -1 && rssi in -100..-1) "$rssi dBm" else "N/A"
-            } catch (_: Exception) { "N/A" }
-            handler.post {
-                pingValue?.text = ping?.let { "$it ms" } ?: "N/A"
-                signalValue?.text = signal
-            }
-        }.start()
     }
 
     private fun readCpuUsage(): Int? = try {
