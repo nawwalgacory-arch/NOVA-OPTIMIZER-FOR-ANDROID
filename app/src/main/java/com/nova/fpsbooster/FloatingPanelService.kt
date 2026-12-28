@@ -931,7 +931,7 @@ class FloatingPanelService : Service() {
         val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
             color = Color.WHITE
             strokeWidth = dp(2).toFloat()
-            style = android.graphics.Paint.Style.STROKE
+            this.style = android.graphics.Paint.Style.STROKE
         }
         val view = object : View(this) {
             override fun onDraw(canvas: android.graphics.Canvas) {
