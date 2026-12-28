@@ -1945,8 +1945,14 @@ class FloatingPanelService : Service() {
             val output = runShizukuCommand("dumpsys SurfaceFlinger --latency '$quotedLayer'") ?: continue
             // The first output line is the display refresh period, not a frame.
             val timestamps = output.lineSequence().mapNotNull { line ->
-                val values = line.trim().split(Regex("\\s+")).mapNotNull { it.toLongOrNull() }
-                if (values.size < 3) null else values[1].takeIf { it > 0L }
+                val columns = line.trim().split(Regex("\\s+"))
+                if (columns.size < 3) return@mapNotNull null
+                // Preserve column positions: dropping a malformed token would shift
+                // actual-present into the wrong slot and could fabricate an FPS result.
+                val desiredPresent = columns[0].toLongOrNull() ?: return@mapNotNull null
+                val actualPresent = columns[1].toLongOrNull() ?: return@mapNotNull null
+                val frameReady = columns[2].toLongOrNull() ?: return@mapNotNull null
+                if (desiredPresent < 0L || frameReady < 0L) null else actualPresent.takeIf { it > 0L }
             }.distinct().sorted().takeLast(90)
             if (timestamps.size < 2) continue
 
