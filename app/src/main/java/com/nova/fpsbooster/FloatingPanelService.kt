@@ -25,7 +25,6 @@ class FloatingPanelService : Service() {
     private var fpsValue: TextView? = null
     private var ramValue: TextView? = null
     private var cpuValue: TextView? = null
-    private var gpuValue: TextView? = null
     private var batteryValue: TextView? = null
     private var boostStatusValue: TextView? = null
     private var pingValue: TextView? = null
@@ -33,8 +32,6 @@ class FloatingPanelService : Service() {
     private var clockValue: TextView? = null
     private var fpsOverlay: TextView? = null
     private var fpsOverlayParams: WindowManager.LayoutParams? = null
-    private var previousGpuCounters: LongArray? = null
-    private val gpuReadInProgress = AtomicBoolean(false)
     private var lastNetworkSampleAt = 0L
     private var targetPackage: String? = null
     private var previousCpu: LongArray? = null
@@ -52,7 +49,6 @@ class FloatingPanelService : Service() {
             fpsOverlay?.text = "FPS  " + (fpsValue?.text?.toString() ?: "—")
             cpuValue?.text = readCpuUsage()?.let { it.toString() + "%" } ?: "MEMBACA…"
             requestFpsSample()
-            requestGpuSample()
             if (SystemClock.elapsedRealtime() - lastNetworkSampleAt >= 10_000L) requestNetworkSample()
             handler.postDelayed(this, 2000L)
         }
@@ -212,8 +208,8 @@ class FloatingPanelService : Service() {
                 setPadding(dp(3), dp(5), dp(3), dp(2))
             })
             val grid = GridLayout(this@FloatingPanelService).apply {
-                columnCount = 3
-                rowCount = 2
+                columnCount = 2
+                rowCount = 1
             }
             fun tile(title: String, initial: String): TextView {
                 val box = LinearLayout(this@FloatingPanelService).apply {
@@ -238,13 +234,12 @@ class FloatingPanelService : Service() {
                 }
                 box.addView(value)
                 grid.addView(box, GridLayout.LayoutParams().apply {
-                    width = dp(96); height = dp(56)
+                    width = dp(140); height = dp(56)
                     setMargins(dp(3), dp(3), dp(3), dp(3))
                 })
                 return value
             }
             fpsValue = tile("FPS", "MENGUKUR…")
-            ramValue = tile("RAM", "—")
             cpuValue = tile("CPU", "MEMBACA…")
             gpuValue = tile("GPU", "MEMBACA…")
             addView(grid)
@@ -254,7 +249,7 @@ class FloatingPanelService : Service() {
                 gravity = Gravity.CENTER_VERTICAL
                 setPadding(dp(5), dp(5), dp(5), dp(5))
                 addView(TextView(this@FloatingPanelService).apply {
-                    text = "MONITORING INFO"
+                    text = "TIME"
                     textSize = 10f
                     setTextColor(Color.LTGRAY)
                 }, LinearLayout.LayoutParams(0, -2, 1f))
@@ -265,11 +260,6 @@ class FloatingPanelService : Service() {
                     setTextColor(Color.rgb(0, 190, 255))
                 }
                 addView(pingValue)
-                addView(TextView(this@FloatingPanelService).apply {
-                    text = "   TIME"
-                    textSize = 10f
-                    setTextColor(Color.LTGRAY)
-                })
                 clockValue = TextView(this@FloatingPanelService).apply {
                     text = "--:--"
                     textSize = 12f
@@ -658,53 +648,6 @@ class FloatingPanelService : Service() {
         }
     }
 
-
-    private fun requestGpuSample() {
-        if (!gpuReadInProgress.compareAndSet(false, true)) return
-        Thread {
-            val value = try {
-                val first = readGpuCounters()
-                if (first == null) null else {
-                    Thread.sleep(300L)
-                    val second = readGpuCounters()
-                    if (second == null) null else {
-                        val busyDelta = second[0] - first[0]
-                        val totalDelta = second[1] - first[1]
-                        if (busyDelta < 0L || totalDelta <= 0L) null
-                        else ((busyDelta * 100L) / totalDelta).toInt().coerceIn(0, 100)
-                    }
-                }
-            } catch (_: Exception) { null } finally {
-                gpuReadInProgress.set(false)
-            }
-            handler.post { gpuValue?.text = value?.let { "$it%" } ?: if (Shizuku.pingBinder() && Shizuku.checkSelfPermission() == android.content.pm.PackageManager.PERMISSION_GRANTED) "TIDAK TERSEDIA" else "IZIN SHIZUKU" }
-        }.start()
-    }
-
-    // Reads cumulative GPU busy/total counters exposed by supported Qualcomm or devfreq drivers.
-    // If a device does not expose readable counters through Shizuku, report N/A.
-    private fun readGpuCounters(): LongArray? {
-        if (!Shizuku.pingBinder() ||
-            Shizuku.checkSelfPermission() != android.content.pm.PackageManager.PERMISSION_GRANTED
-        ) return null
-        val command = "for f in /sys/class/kgsl/kgsl-3d0/gpubusy /sys/class/devfreq/*gpu*/busy_time /sys/class/devfreq/*mali*/busy_time; do if [ -r \"\$f\" ]; then cat \"\$f\"; case \"\$f\" in *gpubusy) ;; *) d=\$(dirname \"\$f\"); cat \"\$d/total_time\" 2>/dev/null ;; esac; break; fi; done"
-        val output = runShizukuCommand(command) ?: run {
-            // Some vendors allow app-UID access to the same counters without shell privileges.
-            val candidates = listOf(
-                "/sys/class/kgsl/kgsl-3d0/gpubusy",
-                "/sys/class/devfreq/gpu/busy_time",
-                "/sys/class/devfreq/gpu/total_time"
-            )
-            val direct = candidates.mapNotNull { path -> try {
-                java.io.File(path).takeIf { it.canRead() }?.readText()?.trim()?.toLongOrNull()
-            } catch (_: Exception) { null } }
-            if (direct.size >= 2) return longArrayOf(direct[direct.size - 2], direct.last())
-            return null
-        }
-        val values = Regex("\\d+").findAll(output).mapNotNull { it.value.toLongOrNull() }.toList()
-        if (values.size < 2) return null
-        return longArrayOf(values[values.size - 2], values[values.size - 1])
-    }
 
     private fun requestNetworkSample() {
         lastNetworkSampleAt = SystemClock.elapsedRealtime()
