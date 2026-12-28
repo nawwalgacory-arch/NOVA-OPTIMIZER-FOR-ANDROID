@@ -144,28 +144,9 @@ class MainActivity : Activity() {
     }
 
     private fun validateSavedLicense() {
-        // DEV builds are standalone and must never be redirected to USER/SUPPORT activation.
-        if (BuildConfig.DEV_EDITION) return
-        if (!::licenseClient.isInitialized || licenseValidationInProgress) return
-        val tier = licenseClient.activeTier()
-        if (tier != "USER" && tier != "SUPPORT") return
-        licenseValidationInProgress = true
-        licenseClient.revalidate { result ->
-            licenseValidationInProgress = false
-            if (result.ok && result.tier == tier) {
-                if (tier == "USER" && !dashboardVisible) showDashboard()
-                return@revalidate
-            }
-            if (result.reason in setOf("expired", "revoked", "not_activated_on_device", "invalid_key")) {
-                licenseClient.clear()
-                Toast.makeText(this, "Masa akses $tier telah berakhir atau dicabut. Akses dikunci otomatis.", Toast.LENGTH_LONG).show()
-            }
-            if (tier == "USER") {
-                showLicenseActivation("USER", "Lisensi USER belum dapat diverifikasi. Sambungkan internet dan periksa kembali.")
-            } else {
-                showDashboard()
-            }
-        }
+        // Universal APK: no USER/SUPPORT license validation or recurring access lock.
+        // Keep the method for compatibility with older session callbacks.
+        return
     }
 
     private fun verifyUserAccess(onValid: () -> Unit) {
@@ -179,80 +160,9 @@ class MainActivity : Activity() {
     }
 
     private fun showLicenseActivation(expectedTier: String, notice: String = "") {
-        if (expectedTier == "USER") dashboardVisible = false
-        val root = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(28), dp(24), dp(28), dp(24))
-            setBackgroundColor(bg)
-        }
-        root.addView(label("NOVA • $expectedTier LICENSE", 24f, cyan, true))
-        root.addView(label(
-            if (expectedTier == "SUPPORT") "Masukkan license key Support untuk membuka Advanced Optimizer. Masa aktif 3 bulan dimulai saat aktivasi pertama."
-            else "Masukkan license key USER untuk mengaktifkan NOVA FPS BOOSTER.",
-            14f, Color.LTGRAY
-        ))
-        if (notice.isNotBlank()) root.addView(label(notice, 12f, 0xFFFFB74D.toInt()))
-        val input = EditText(this).apply {
-            hint = "NOVA-XXXXX-XXXXX-XXXXX-XXXXX"
-            setSingleLine(true)
-            setTextColor(Color.WHITE)
-            setHintTextColor(Color.GRAY)
-        }
-        root.addView(input)
-        root.addView(button("ACTIVATE LICENSE") {
-            val key = input.text.toString().trim()
-            if (key.isBlank()) {
-                Toast.makeText(this, "Masukkan license key terlebih dahulu.", Toast.LENGTH_SHORT).show()
-            } else {
-                Toast.makeText(this, "Memeriksa lisensi ke server…", Toast.LENGTH_SHORT).show()
-                licenseClient.activate(key) { result ->
-                    if (result.ok && result.tier == expectedTier) {
-                        Toast.makeText(this, "Lisensi $expectedTier berhasil diaktifkan.", Toast.LENGTH_LONG).show()
-                        if (expectedTier == "USER") showDashboard() else showSupportCenter()
-                    } else {
-                        if (result.ok) licenseClient.clear()
-                        val message = when (result.reason) {
-                            "server_not_configured" -> "Server belum dikonfigurasi. Aplikasi belum dapat mengaktifkan lisensi."
-                            "network_error" -> "Tidak dapat terhubung ke server. Periksa internet dan konfigurasi server."
-                            "expired" -> "Lisensi sudah kedaluwarsa."
-                            "revoked" -> "Lisensi telah dicabut."
-                            "device_limit" -> "Batas perangkat untuk lisensi ini sudah tercapai."
-                            else -> "Lisensi tidak valid atau jenis akses tidak sesuai."
-                        }
-                        Toast.makeText(this, message, Toast.LENGTH_LONG).show()
-                    }
-                }
-            }
-        })
-        if (expectedTier == "USER" && licenseClient.hasSavedLicense()) {
-            root.addView(button("RETRY LICENSE CHECK") {
-                Toast.makeText(this, "Mencoba aktivasi lisensi kembali…", Toast.LENGTH_SHORT).show()
-                licenseClient.retryActivation { result ->
-                    if (result.ok && result.tier == "USER") {
-                        Toast.makeText(this, "Lisensi USER berhasil diverifikasi.", Toast.LENGTH_LONG).show()
-                        showDashboard()
-                    } else {
-                        if (result.ok) licenseClient.clear()
-                        val message = when (result.reason) {
-                            "server_not_configured" -> "Server belum dikonfigurasi."
-                            "network_error" -> "Koneksi gagal. Key tersimpan aman; coba lagi saat internet tersedia."
-                            "expired" -> "Lisensi sudah kedaluwarsa."
-                            "revoked" -> "Lisensi telah dicabut."
-                            "device_limit" -> "Batas perangkat lisensi sudah tercapai."
-                            else -> "Lisensi tidak valid atau jenis akses tidak sesuai."
-                        }
-                        Toast.makeText(this, message, Toast.LENGTH_LONG).show()
-                    }
-                }
-            })
-        }
-        if (expectedTier == "SUPPORT") root.addView(button("BACK TO DEVELOPER MENU") { showDashboard() })
-        setContentView(root)
-    }
-
-    override fun onDestroy() {
-        Shizuku.removeRequestPermissionResultListener(shizukuPermissionListener)
-        super.onDestroy()
+        // Legacy entry point retained for compatibility. Universal APK has no key-login screen.
+        Toast.makeText(this, "Akses NOVA terbuka untuk semua pengguna.", Toast.LENGTH_SHORT).show()
+        if (expectedTier == "SUPPORT") showDashboard() else showDashboard()
     }
 
     private fun shizukuIsOn(): Boolean = try {
