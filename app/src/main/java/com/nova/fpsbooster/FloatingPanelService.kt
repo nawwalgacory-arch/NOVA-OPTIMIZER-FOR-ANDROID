@@ -304,17 +304,73 @@ class FloatingPanelService : Service() {
             }
             fun showCrosshairDialog() {
                 val prefs = getSharedPreferences("nova_floating_panel", MODE_PRIVATE)
-                val options = arrayOf("Dot", "Plus", "X", "Circle")
-                val current = prefs.getString("crosshair_style", "Dot") ?: "Dot"
-                val selected = options.indexOf(current).coerceAtLeast(0)
+                val form = LinearLayout(this@FloatingPanelService).apply {
+                    orientation = LinearLayout.VERTICAL
+                    setPadding(dp(18), dp(8), dp(18), 0)
+                }
+                val enabled = android.widget.CheckBox(this@FloatingPanelService).apply {
+                    text = "TAMPILKAN CROSSHAIR"
+                    setTextColor(Color.WHITE)
+                    isChecked = prefs.getBoolean("crosshair_enabled", false)
+                }
+                form.addView(enabled)
+                val styles = arrayOf("Dot", "Plus", "X", "Circle")
+                var selectedStyle = prefs.getString("crosshair_style", "Dot") ?: "Dot"
+                val styleSpinner = android.widget.Spinner(this@FloatingPanelService).apply {
+                    adapter = android.widget.ArrayAdapter(
+                        this@FloatingPanelService,
+                        android.R.layout.simple_spinner_dropdown_item,
+                        styles
+                    )
+                    setSelection(styles.indexOf(selectedStyle).coerceAtLeast(0))
+                }
+                form.addView(TextView(this@FloatingPanelService).apply {
+                    text = "STYLE"
+                    textSize = 11f
+                    setTextColor(Color.LTGRAY)
+                })
+                form.addView(styleSpinner)
+                fun positionControl(labelText: String, key: String): SeekBar {
+                    val label = TextView(this@FloatingPanelService).apply {
+                        textSize = 11f
+                        setTextColor(Color.WHITE)
+                    }
+                    val seek = SeekBar(this@FloatingPanelService).apply {
+                        max = 100
+                        progress = prefs.getInt(key, 50).coerceIn(0, 100)
+                        setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                            override fun onProgressChanged(s: SeekBar?, value: Int, fromUser: Boolean) {
+                                label.text = "$labelText  $value%"
+                            }
+                            override fun onStartTrackingTouch(s: SeekBar?) {}
+                            override fun onStopTrackingTouch(s: SeekBar?) {}
+                        })
+                    }
+                    label.text = "$labelText  ${seek.progress}%"
+                    form.addView(label)
+                    form.addView(seek)
+                    return seek
+                }
+                val xSeek = positionControl("POSITION X", "crosshair_x")
+                val ySeek = positionControl("POSITION Y", "crosshair_y")
                 overlayDialog(android.app.AlertDialog.Builder(this@FloatingPanelService)
                     .setTitle("CROSSHAIR ASSISTANT")
-                    .setSingleChoiceItems(options, selected) { dialog, which ->
-                        prefs.edit().putString("crosshair_style", options[which]).apply()
-                        dialog.dismiss()
-                        showSimple("CROSSHAIR", "Pilihan ${options[which]} tersimpan sebagai preferensi NOVA.")
+                    .setView(form)
+                    .setNeutralButton("RESET") { _, _ ->
+                        prefs.edit().putInt("crosshair_x", 50).putInt("crosshair_y", 50)
+                            .putBoolean("crosshair_enabled", false).apply()
+                        updateCrosshairOverlay(false, selectedStyle, 50, 50)
                     }
-                    .setNegativeButton("CLOSE", null).create())
+                    .setNegativeButton("CANCEL", null)
+                    .setPositiveButton("APPLY") { _, _ ->
+                        selectedStyle = styles[styleSpinner.selectedItemPosition]
+                        val x = xSeek.progress
+                        val y = ySeek.progress
+                        prefs.edit().putString("crosshair_style", selectedStyle)
+                            .putInt("crosshair_x", x).putInt("crosshair_y", y)
+                            .putBoolean("crosshair_enabled", enabled.isChecked).apply()
+                        updateCrosshairOverlay(enabled.isChecked, selectedStyle, x, y)
+                    }.create())
             }
             val commandGrid = GridLayout(this@FloatingPanelService).apply {
                 columnCount = 1
@@ -777,6 +833,80 @@ class FloatingPanelService : Service() {
         try { wm.addView(container, params) } catch (_: Exception) { root = null; stopSelf() }
     }
 
+    private var crosshairView: View? = null
+    private var crosshairParams: WindowManager.LayoutParams? = null
+
+    private fun updateCrosshairOverlay(enabled: Boolean, style: String, xPercent: Int, yPercent: Int) {
+        if (!enabled) {
+            crosshairView?.let { try { wm.removeView(it) } catch (_: Exception) {} }
+            crosshairView = null
+            crosshairParams = null
+            return
+        }
+        if (!android.provider.Settings.canDrawOverlays(this)) {
+            android.widget.Toast.makeText(this, "Izin tampil di atas aplikasi diperlukan untuk crosshair.", android.widget.Toast.LENGTH_LONG).show()
+            return
+        }
+        val width = resources.displayMetrics.widthPixels
+        val height = resources.displayMetrics.heightPixels
+        val size = dp(48)
+        val params = WindowManager.LayoutParams(
+            size, size, WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
+                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+            PixelFormat.TRANSLUCENT
+        ).apply {
+            gravity = Gravity.TOP or Gravity.START
+            x = ((width - size) * xPercent.coerceIn(0, 100) / 100f).toInt()
+            y = ((height - size) * yPercent.coerceIn(0, 100) / 100f).toInt()
+        }
+        val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.WHITE
+            strokeWidth = dp(2).toFloat()
+            style = android.graphics.Paint.Style.STROKE
+        }
+        val view = object : View(this) {
+            override fun onDraw(canvas: android.graphics.Canvas) {
+                super.onDraw(canvas)
+                val cx = width / 2f
+                val cy = height / 2f
+                when (style) {
+                    "Dot" -> {
+                        paint.style = android.graphics.Paint.Style.FILL
+                        canvas.drawCircle(cx, cy, dp(3).toFloat(), paint)
+                    }
+                    "Plus" -> {
+                        paint.style = android.graphics.Paint.Style.STROKE
+                        canvas.drawLine(cx - dp(12), cy, cx + dp(12), cy, paint)
+                        canvas.drawLine(cx, cy - dp(12), cx, cy + dp(12), paint)
+                    }
+                    "X" -> {
+                        paint.style = android.graphics.Paint.Style.STROKE
+                        canvas.drawLine(cx - dp(10), cy - dp(10), cx + dp(10), cy + dp(10), paint)
+                        canvas.drawLine(cx + dp(10), cy - dp(10), cx - dp(10), cy + dp(10), paint)
+                    }
+                    else -> {
+                        paint.style = android.graphics.Paint.Style.STROKE
+                        canvas.drawCircle(cx, cy, dp(10).toFloat(), paint)
+                    }
+                }
+            }
+        }
+        try {
+            val old = crosshairView
+            if (old == null) wm.addView(view, params) else {
+                wm.removeView(old)
+                wm.addView(view, params)
+            }
+            crosshairView = view
+            crosshairParams = params
+        } catch (_: Exception) {
+            crosshairView = null
+            crosshairParams = null
+        }
+    }
+
     private fun requestFpsSample() {
         val pkg = targetPackage
         if (pkg.isNullOrBlank()) {
@@ -961,6 +1091,9 @@ class FloatingPanelService : Service() {
         handler.removeCallbacks(refresh)
         root?.let { try { wm.removeView(it) } catch (_: Exception) {} }
         root = null
+        crosshairView?.let { try { wm.removeView(it) } catch (_: Exception) {} }
+        crosshairView = null
+        crosshairParams = null
         super.onDestroy()
     }
     override fun onBind(intent: Intent?): IBinder? = null
