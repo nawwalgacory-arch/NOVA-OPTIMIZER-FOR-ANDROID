@@ -380,53 +380,112 @@ class FloatingPanelService : Service() {
                 val prefs = getSharedPreferences("nova_floating_panel", MODE_PRIVATE)
                 val form = LinearLayout(this@FloatingPanelService).apply {
                     orientation = LinearLayout.VERTICAL
-                    setPadding(dp(18), dp(8), dp(18), 0)
+                    setPadding(dp(16), dp(12), dp(16), dp(10))
+                    background = GradientDrawable().apply {
+                        setColor(Color.rgb(5, 17, 29))
+                        cornerRadius = dp(14).toFloat()
+                        setStroke(dp(1), Color.rgb(0, 125, 175))
+                    }
+                }
+                fun heading(textValue: String) = TextView(this@FloatingPanelService).apply {
+                    text = textValue
+                    textSize = 10f
+                    letterSpacing = 0.12f
+                    typeface = Typeface.DEFAULT_BOLD
+                    setTextColor(Color.rgb(0, 195, 225))
+                    setPadding(dp(2), dp(8), dp(2), dp(5))
                 }
                 val enabled = android.widget.CheckBox(this@FloatingPanelService).apply {
-                    text = "TAMPILKAN CROSSHAIR"
+                    text = "AKTIFKAN CROSSHAIR"
+                    textSize = 12f
                     setTextColor(Color.WHITE)
+                    buttonTintList = android.content.res.ColorStateList.valueOf(Color.rgb(0, 195, 225))
                     isChecked = prefs.getBoolean("crosshair_enabled", false)
                 }
+                form.addView(heading("CROSSHAIR CONTROL"))
                 form.addView(enabled)
+                form.addView(heading("PILIH BENTUK"))
                 val styles = arrayOf("Dot", "Plus", "X", "Circle")
                 var selectedStyle = prefs.getString("crosshair_style", "Dot") ?: "Dot"
-                val styleSpinner = android.widget.Spinner(this@FloatingPanelService).apply {
-                    adapter = android.widget.ArrayAdapter(
-                        this@FloatingPanelService,
-                        android.R.layout.simple_spinner_dropdown_item,
-                        styles
-                    )
-                    setSelection(styles.indexOf(selectedStyle).coerceAtLeast(0))
+                val styleRow = LinearLayout(this@FloatingPanelService).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    gravity = Gravity.CENTER
                 }
-                form.addView(TextView(this@FloatingPanelService).apply {
-                    text = "STYLE"
-                    textSize = 11f
-                    setTextColor(Color.LTGRAY)
-                })
-                form.addView(styleSpinner)
-                fun positionControl(labelText: String, key: String): SeekBar {
-                    val label = TextView(this@FloatingPanelService).apply {
-                        textSize = 11f
+                val styleButtons = mutableMapOf<String, Button>()
+                fun renderStyles() {
+                    styleButtons.forEach { (style, button) ->
+                        val active = style == selectedStyle
+                        button.setTextColor(Color.WHITE)
+                        button.background = GradientDrawable().apply {
+                            setColor(if (active) Color.rgb(0, 125, 180) else Color.rgb(12, 35, 52))
+                            cornerRadius = dp(8).toFloat()
+                            setStroke(dp(1), if (active) Color.rgb(0, 220, 240) else Color.rgb(35, 82, 105))
+                        }
+                    }
+                }
+                styles.forEach { style ->
+                    val button = Button(this@FloatingPanelService).apply {
+                        text = style.uppercase(java.util.Locale.ROOT)
+                        textSize = 9f
+                        isAllCaps = false
+                        setPadding(dp(1), 0, dp(1), 0)
+                        setOnClickListener { selectedStyle = style; renderStyles() }
+                    }
+                    styleButtons[style] = button
+                    styleRow.addView(button, LinearLayout.LayoutParams(0, dp(38), 1f).apply {
+                        leftMargin = dp(2); rightMargin = dp(2)
+                    })
+                }
+                form.addView(styleRow)
+                renderStyles()
+                fun positionControl(axis: String, key: String): SeekBar {
+                    val card = LinearLayout(this@FloatingPanelService).apply {
+                        orientation = LinearLayout.VERTICAL
+                        setPadding(dp(12), dp(9), dp(12), dp(8))
+                        background = GradientDrawable().apply {
+                            setColor(Color.rgb(10, 30, 46))
+                            cornerRadius = dp(10).toFloat()
+                            setStroke(dp(1), Color.rgb(24, 75, 100))
+                        }
+                    }
+                    val title = TextView(this@FloatingPanelService).apply {
+                        textSize = 12f
+                        typeface = Typeface.DEFAULT_BOLD
                         setTextColor(Color.WHITE)
                     }
                     val seek = SeekBar(this@FloatingPanelService).apply {
                         max = 100
                         progress = prefs.getInt(key, 50).coerceIn(0, 100)
+                        progressTintList = android.content.res.ColorStateList.valueOf(Color.rgb(0, 195, 225))
+                        thumbTintList = android.content.res.ColorStateList.valueOf(Color.WHITE)
                         setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
                             override fun onProgressChanged(s: SeekBar?, value: Int, fromUser: Boolean) {
-                                label.text = "$labelText  $value%"
+                                title.text = "$axis   $value%"
                             }
                             override fun onStartTrackingTouch(s: SeekBar?) {}
                             override fun onStopTrackingTouch(s: SeekBar?) {}
                         })
                     }
-                    label.text = "$labelText  ${seek.progress}%"
-                    form.addView(label)
-                    form.addView(seek)
+                    title.text = "$axis   ${seek.progress}%"
+                    card.addView(title)
+                    card.addView(seek)
+                    card.addView(TextView(this@FloatingPanelService).apply {
+                        text = "0%                                                            100%"
+                        textSize = 9f
+                        setTextColor(Color.LTGRAY)
+                    })
+                    form.addView(card, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
                     return seek
                 }
-                val xSeek = positionControl("POSITION X", "crosshair_x")
-                val ySeek = positionControl("POSITION Y", "crosshair_y")
+                form.addView(heading("POSISI CROSSHAIR"))
+                val xSeek = positionControl("SENSITIVITY X / POSISI X", "crosshair_x")
+                val ySeek = positionControl("SENSITIVITY Y / POSISI Y", "crosshair_y")
+                form.addView(TextView(this@FloatingPanelService).apply {
+                    text = "Pengaturan ini mengatur posisi overlay crosshair NOVA, bukan sensitivitas atau bidikan internal game."
+                    textSize = 10f
+                    setTextColor(Color.LTGRAY)
+                    setPadding(dp(2), dp(10), dp(2), dp(2))
+                })
                 overlayDialog(android.app.AlertDialog.Builder(this@FloatingPanelService)
                     .setTitle("CROSSHAIR ASSISTANT")
                     .setView(form)
@@ -435,9 +494,8 @@ class FloatingPanelService : Service() {
                             .putBoolean("crosshair_enabled", false).apply()
                         updateCrosshairOverlay(false, selectedStyle, 50, 50)
                     }
-                    .setNegativeButton("CANCEL", null)
-                    .setPositiveButton("APPLY") { _, _ ->
-                        selectedStyle = styles[styleSpinner.selectedItemPosition]
+                    .setNegativeButton("CLOSE", null)
+                    .setPositiveButton("SAVE") { _, _ ->
                         val x = xSeek.progress
                         val y = ySeek.progress
                         prefs.edit().putString("crosshair_style", selectedStyle)
