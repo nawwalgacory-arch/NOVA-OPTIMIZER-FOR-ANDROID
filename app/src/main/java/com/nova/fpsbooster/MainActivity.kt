@@ -93,6 +93,9 @@ class MainActivity : Activity() {
                         homeMetricHandler.post {
                             if (dashboardVisible && !isFinishing) {
                                 homeCpuGauge?.setSample(null)
+                                // Never leave an old graph visible after a failed sample.
+                                homeFpsHistory.clear()
+                                homeFpsGraph?.setFpsSamples(emptyList())
                                 homeFpsValue?.text = "PEMBACAAN FPS GAGAL"
                             }
                         }
