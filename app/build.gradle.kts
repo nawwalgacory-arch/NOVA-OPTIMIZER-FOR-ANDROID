@@ -3,8 +3,6 @@ plugins {
     id("org.jetbrains.kotlin.android")
 }
 
-val novaSupabaseUrl = providers.gradleProperty("NOVA_SUPABASE_URL").orElse("").get().replace("\\", "\\\\").replace("\"", "\\\"")
-val novaSupabaseAnonKey = providers.gradleProperty("NOVA_SUPABASE_ANON_KEY").orElse("").get().replace("\\", "\\\\").replace("\"", "\\\"")
 
 android {
     namespace = "com.nova.fpsbooster"
@@ -17,8 +15,6 @@ android {
         versionName = "1.2.0"
         resValue("string", "app_name", "NOVA FPS BOOSTER")
         buildConfigField("Boolean", "DEV_EDITION", "false")
-        buildConfigField("String", "SUPABASE_URL", "\"$novaSupabaseUrl\"")
-        buildConfigField("String", "SUPABASE_ANON_KEY", "\"$novaSupabaseAnonKey\"")
     }
     buildFeatures { buildConfig = true }
     compileOptions {
