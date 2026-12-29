@@ -1210,7 +1210,7 @@ class FloatingPanelService : Service() {
                         isEnabled = false
                         cleanerResult.text = "Android sedang memangkas cache yang dinilai aman…"
                         Thread {
-                            val output = runShizukuCommand("echo NOVA_BEFORE; df -k /data; pm trim-caches 2G; echo NOVA_TRIM_EXIT:\\$?; echo NOVA_AFTER; df -k /data")
+                            val output = runShizukuCommand("echo NOVA_BEFORE; df -k /data; pm trim-caches 2G; echo NOVA_TRIM_EXIT:$?; echo NOVA_AFTER; df -k /data")
                             val exitCode = output?.let { Regex("NOVA_TRIM_EXIT:(\\d+)").find(it)?.groupValues?.getOrNull(1)?.toIntOrNull() }
                             fun availableKb(marker: String): Long? {
                                 val section = output?.substringAfter(marker, "") ?: return null
@@ -1222,7 +1222,7 @@ class FloatingPanelService : Service() {
                             val freed = if (before != null && after != null) ((after - before).coerceAtLeast(0L) * 1024L) else 0L
                             handler.post {
                                 cleanerResult.text = if (exitCode == 0) {
-                                    "Selesai. Ruang kosong bertambah " + (freed / 1048576L) + " MB. Data game dan file pribadi tidak disentuh."
+                                    if (before != null && after != null) "Selesai. Perkiraan perubahan ruang kosong: " + (freed / 1048576L) + " MB. Android menentukan cache yang dapat dipangkas; data game dan file pribadi tidak disentuh." else "Perintah pembersihan selesai. Android menentukan cache yang dapat dipangkas; data game dan file pribadi tidak disentuh."
                                 } else "Pembersihan gagal. Periksa layanan dan izin Shizuku."
                                 isEnabled = true
                             }
