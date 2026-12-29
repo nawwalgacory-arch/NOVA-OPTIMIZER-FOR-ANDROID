@@ -849,7 +849,7 @@ class FloatingPanelService : Service() {
                 gravity = Gravity.CENTER_VERTICAL
             }
             telemetryHeader.addView(TextView(this@FloatingPanelService).apply {
-                text = "NOVA  /  LIVE TELEMETRY"
+                text = "NOVA  /  SYSTEM MONITOR"
                 textSize = 10f
                 letterSpacing = 0.08f
                 typeface = Typeface.DEFAULT_BOLD
