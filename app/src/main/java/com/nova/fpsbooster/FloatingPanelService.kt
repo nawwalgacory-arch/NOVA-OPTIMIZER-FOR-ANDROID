@@ -1287,63 +1287,11 @@ class FloatingPanelService : Service() {
                 gravity = Gravity.CENTER_VERTICAL
             }
             cleanerActionStrip.addView(cleanerActionButton("SCAN") {
-                if (!cleanerShizukuReady()) {
-                    cleanerResult.text = "Shizuku belum aktif. Aktifkan melalui NOVA Settings."
-                } else {
-                    cleanerResult.text = "Memindai folder kosong, file sementara, APK lama, dan folder Android/data yang tidak cocok dengan aplikasi terpasang…"
-                    cleanerItems.removeAllViews()
-                    cleanerChecks.clear()
-                    cleanerCandidates.clear()
-                    deleteSelectedButton.visibility = View.GONE
-                    Thread {
-                        val emptyOutput = runShizukuCommand("for d in /sdcard/Download /sdcard/Documents /sdcard/DCIM /sdcard/Pictures /sdcard/Movies /sdcard/Music; do [ -d \$d ] && find \$d -type d -empty -print 2>/dev/null; done | head -60")
-                        val tempOutput = runShizukuCommand("for d in /sdcard/Download /sdcard/Documents /sdcard/DCIM /sdcard/Pictures /sdcard/Movies /sdcard/Music; do [ -d \"\$d\" ] && for pattern in '*.tmp' '*.temp' '*.bak' '*.old' '*.log'; do find \"\$d\" -type f -iname \"\$pattern\" -exec du -k {} + 2>/dev/null; done; done | head -60")
-                        val apkOutput = runShizukuCommand("find /sdcard/Download -type f -iname '*.apk' -exec du -k {} + 2>/dev/null | head -30")
-                        val orphanOutput = runShizukuCommand("if ls /sdcard/Android/data >/dev/null 2>&1; then echo NOVA_ORPHAN_SCAN_ACCESS; for d in /sdcard/Android/data/*; do [ -d \"\$d\" ] || continue; p=$(basename \"\$d\"); if ! pm path \"\$p\" >/dev/null 2>&1; then du -sk \"\$d\" 2>/dev/null; fi; done; else echo NOVA_ORPHAN_SCAN_BLOCKED; fi | head -30")
-                        val found = mutableListOf<CleanerCandidate>()
-                        emptyOutput.orEmpty().lineSequence().map { it.trim() }
-                            .filter { it.startsWith("/sdcard/") && !it.contains("/Android/data/") && !it.contains("/Android/obb/") }
-                            .forEach { found.add(CleanerCandidate(it, "FOLDER KOSONG", 0L)) }
-                        fun addDuResults(output: String?, kind: String) {
-                            output.orEmpty().lineSequence().forEach { line ->
-                                val match = Regex("^(\\d+)\\s+(.+)$").find(line.trim())
-                                if (match != null) {
-                                    val size = match.groupValues[1].toLongOrNull() ?: 0L
-                                    val file = match.groupValues[2].trim()
-                                    val allowedPath = if (kind == "FOLDER SISA APLIKASI") {
-                                        Regex("^/sdcard/Android/data/[A-Za-z0-9._]+$").matches(file)
-                                    } else {
-                                        file.startsWith("/sdcard/") && !file.contains("/Android/data/") && !file.contains("/Android/obb/")
-                                    }
-                                    if (allowedPath && file.isNotBlank()) found.add(CleanerCandidate(file, kind, size))
-                                }
-                            }
-                        }
-                        addDuResults(tempOutput, "FILE SEMENTARA")
-                        addDuResults(apkOutput, "APK LAMA")
-                        addDuResults(orphanOutput, "FOLDER SISA APLIKASI")
-                        val unique = found.distinctBy { it.path }.take(100)
-                        handler.post {
-                            cleanerCandidates.addAll(unique)
-                            unique.forEach { item ->
-                                val check = android.widget.CheckBox(this@FloatingPanelService).apply {
-                                    text = item.kind + " • " + (if (item.sizeKb > 0L) "${item.sizeKb} KB" else "0 KB") +
-                                        "\n" + item.path
-                                    textSize = 8f
-                                    maxLines = 2
-                                    setTextColor(Color.WHITE)
-                                    buttonTintList = android.content.res.ColorStateList.valueOf(Color.rgb(0, 195, 225))
-                                    setPadding(0, dp(2), 0, dp(2))
-                                }
-                                cleanerChecks.add(check)
-                                cleanerItems.addView(check)
-                            }
-                            val totalKb = unique.sumOf { it.sizeKb }
-                            cleanerResult.text = "Ditemukan ${unique.size} item • perkiraan ${totalKb / 1024} MB. " + if (orphanOutput?.contains("NOVA_ORPHAN_SCAN_ACCESS") == true) "Folder sisa ditandai hanya jika Package Manager tidak menemukan paket terpasang." else "Android membatasi akses Android/data pada perangkat ini; folder sisa aplikasi tidak ikut dipindai."
-                            deleteSelectedButton.visibility = if (unique.isEmpty()) View.GONE else View.VISIBLE
-                        }
-                    }.start()
-                }
+                cleanerCandidates.clear()
+                cleanerChecks.clear()
+                cleanerItems.removeAllViews()
+                deleteSelectedButton.visibility = View.GONE
+                cleanerResult.text = "Pemindaian file pribadi dinonaktifkan demi keamanan. Gunakan SYSTEM CACHE untuk meminta Android memangkas cache yang aman."
             })
             cleanerActionStrip.addView(deleteSelectedButton, LinearLayout.LayoutParams(0, dp(30), 1f).apply {
                 leftMargin = dp(4)
