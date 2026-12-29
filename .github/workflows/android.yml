@@ -34,10 +34,7 @@ jobs:
           PY
           node --check /tmp/nova-overlay.js
       - name: Build universal NOVA APK
-        env:
-          NOVA_SUPABASE_URL: ${{ secrets.NOVA_SUPABASE_URL }}
-          NOVA_SUPABASE_ANON_KEY: ${{ secrets.NOVA_SUPABASE_ANON_KEY }}
-        run: gradle --no-daemon assembleDebug -PNOVA_SUPABASE_URL="$NOVA_SUPABASE_URL" -PNOVA_SUPABASE_ANON_KEY="$NOVA_SUPABASE_ANON_KEY"
+        run: gradle --no-daemon assembleDebug
       - name: Upload universal APK
         uses: actions/upload-artifact@v4
         with:
