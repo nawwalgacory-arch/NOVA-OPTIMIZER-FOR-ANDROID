@@ -20,6 +20,19 @@ jobs:
         with:
           accept-android-sdk-licenses: true
           packages: 'platform-tools platforms;android-35 build-tools;35.0.0'
+      - name: Validate NOVA overlay JavaScript and hosting copy
+        run: |
+          cmp app/src/main/assets/overlay/index.html docs/overlay/index.html
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          source = Path("app/src/main/assets/overlay/index.html").read_text(encoding="utf-8")
+          scripts = re.findall(r"<script>([\\s\\S]*?)</script>", source)
+          if len(scripts) != 1:
+              raise SystemExit(f"Expected exactly one inline script, found {len(scripts)}")
+          Path("/tmp/nova-overlay.js").write_text(scripts[0], encoding="utf-8")
+          PY
+          node --check /tmp/nova-overlay.js
       - name: Build universal NOVA APK
         env:
           NOVA_SUPABASE_URL: ${{ secrets.NOVA_SUPABASE_URL }}
