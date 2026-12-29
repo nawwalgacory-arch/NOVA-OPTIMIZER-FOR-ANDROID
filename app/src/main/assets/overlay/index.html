@@ -13,7 +13,7 @@ const size=Math.max(20,Math.min(100,Number(q.get('size')||92)));document.documen
 const colors={boy:'#e9b99b',girl:'#f1c3ad',panda:'#f4f1ed'},skin=colors[kind]||colors.boy;
 document.documentElement.style.setProperty('--skin',skin);
 if(mode==='color')document.body.style.background=q.get('color')||'#09243a';
-if(mode==='image'&&q.get('image')){const u=q.get('image');if(/^(https:\/\/|content:\/\/)/i.test(u)){document.body.style.backgroundImage='url("'+u.replace(/["\\]/g,'')+'")';document.body.style.backgroundSize='cover';document.body.style.backgroundPosition='center'}}
+if(mode==='image'&&q.get('image')){const u=q.get('image');if(/^https:\/\//i.test(u)){document.body.style.backgroundImage='url("'+u.replace(/["\\]/g,'')+'")';document.body.style.backgroundSize='cover';document.body.style.backgroundPosition='center'}}
 const svg=document.getElementById('art');
 const head=kind==='panda'?`
 <ellipse class="ear" cx="105" cy="105" rx="55" ry="60"/><ellipse class="ear" cx="315" cy="105" rx="55" ry="60"/>
