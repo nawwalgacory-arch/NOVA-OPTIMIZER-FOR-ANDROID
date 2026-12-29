@@ -1114,7 +1114,7 @@ class MainActivity : Activity() {
     }
 
     private fun showCleanerPage() {
-        val body = createSectionPage("NOVA CLEANER", "Satu pusat pembersihan untuk cache sistem, file sementara, sisa instalasi, folder kosong, dan file penyimpanan yang perlu ditinjau sebelum dihapus.")
+        val body = createSectionPage("NOVA CLEANER", "Bersihkan cache aman melalui Android dan kelola cache internal NOVA. Data game dan file pribadi tidak disentuh.")
         fun cacheBytes(): Long = try {
             fun sizeOf(file: java.io.File): Long {
                 if (!file.exists()) return 0L
@@ -1142,7 +1142,7 @@ class MainActivity : Activity() {
             if (shizukuReady) "SHIZUKU AKTIF • SIAP MENJALANKAN PEMBERSIHAN ANDROID" else shizukuStatusText(),
             13f, if (shizukuReady) Color.rgb(90, 235, 125) else 0xFFFFB74D.toInt(), true
         ))
-        shizukuCard.addView(label("Dengan persetujuan Shizuku, NOVA meminta Package Manager memangkas cache aplikasi yang aman hingga target ruang kosong 2 GB. Android menentukan cache yang boleh dibuang. Pembersihan file unduhan, APK, foto, video, dokumen, dan file besar harus ditinjau serta dipilih pengguna; NOVA tidak menghapusnya diam-diam.", 11f, Color.LTGRAY))
+        shizukuCard.addView(label("Dengan izin Shizuku, NOVA meminta Package Manager memangkas cache aplikasi yang dinilai aman oleh Android. Android menentukan cache yang dapat dibuang. Data aplikasi, data game, unduhan, APK, foto, video, dan dokumen tidak dihapus oleh fitur ini.", 11f, Color.LTGRAY))
         body.addView(shizukuCard, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(10) })
 
         body.addView(button(if (shizukuReady) "SHIZUKU SUDAH AKTIF" else "AKTIFKAN / IZINKAN SHIZUKU") {
@@ -1181,7 +1181,7 @@ class MainActivity : Activity() {
         })
         val storageCard = premiumCard()
         storageCard.addView(label("SISA FILE & FOLDER TIDAK DIPERLUKAN", 15f, Color.WHITE, true))
-        storageCard.addView(label("Periksa sisa file aplikasi yang sudah dihapus, folder kosong, APK lama, unduhan, file besar, foto/video, dan folder yang tidak diperlukan. Saat bermain, buka NOVA CLEANER dari Floating Panel agar pemindaian dan pembersihan tampil di panel tanpa kembali ke APK. Item pribadi tetap harus dipilih sendiri sebelum dihapus.", 11f, Color.LTGRAY))
+        storageCard.addView(label("Pembersihan dari Floating Panel hanya meminta Android memangkas cache sistem yang dinilai aman. Pemindaian dan penghapusan file pribadi tidak dilakukan. Cache internal NOVA dapat dibersihkan dari halaman NOVA CLEANER.", 11f, Color.LTGRAY))
         body.addView(storageCard, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10); bottomMargin = dp(8) })
         body.addView(button("BUKA PEMBERSIHAN PENYIMPANAN ANDROID") {
             try {
@@ -1193,7 +1193,7 @@ class MainActivity : Activity() {
             }
         })
         body.addView(label("CATATAN", 11f, cyan, true))
-        body.addView(label("Jika Shizuku tidak tersedia, pembersihan sistem tidak dijalankan dan NOVA tetap menyediakan pembersihan cache internal. Hasil ruang kosong diukur dari partisi /data; angka dapat 0 MB bila Android tidak menemukan cache yang aman untuk dibuang.", 11f, Color.LTGRAY))
+        body.addView(label("Jika Shizuku tidak tersedia, pembersihan cache sistem tidak dijalankan. NOVA tetap dapat membersihkan cache miliknya sendiri. Ruang kosong yang bertambah bisa 0 MB jika Android tidak menemukan cache aman untuk dibuang.", 11f, Color.LTGRAY))
     }
 
     private fun showBatteryPage() {
