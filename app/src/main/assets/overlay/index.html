@@ -33,9 +33,9 @@ ${kind === "boy" ? `<g fill="none" stroke="#25232b" stroke-width="7"><circle cx=
 const hair=kind==='girl'?'#e98bb9':'#24232b';
 document.documentElement.style.setProperty('--hair',hair);
 svg.innerHTML='<g>'+head+'</g>';
-let speaking=false,stream=null,ctx=null,raf=0;
+let stream=null,ctx=null,raf=0;const micEnabled=q.get('mic')==='1';
 const mouth=document.getElementById('mouth'),eyes=[document.getElementById('eyeL'),document.getElementById('eyeR')];
-function blink(){eyes.forEach(e=>{if(e)e.setAttribute('ry','1.5')});setTimeout(()=>eyes.forEach(e=>{if(e)e.setAttribute('ry',kind==='panda'?'13':'15')}),130);setTimeout(blink,1800+Math.random()*4200)}setTimeout(blink,1000+Math.random()*1800);
+function blink(){eyes.forEach(e=>{if(e)e.setAttribute('ry','1.5')});setTimeout(()=>eyes.forEach(e=>{if(e)e.setAttribute('ry',kind==='panda'?'13':'15')}),130);setTimeout(blink,1800+Math.random()*4200)}setTimeout(blink,1000+Math.random()*1800);\nif(!micEnabled){let phase=0;setInterval(()=>{phase++;mouth.style.transform='scaleY('+(0.12+(Math.sin(phase*.42)>0.65?0.48:0.03))+')'},180)}
 async function startMic(){try{stream=await navigator.mediaDevices.getUserMedia({audio:true});ctx=new(window.AudioContext||window.webkitAudioContext)();const src=ctx.createMediaStreamSource(stream),an=ctx.createAnalyser();an.fftSize=512;src.connect(an);const data=new Uint8Array(an.fftSize);function tick(){an.getByteTimeDomainData(data);let sum=0;for(const v of data){const n=(v-128)/128;sum+=n*n}const rms=Math.sqrt(sum/data.length);const level=Math.max(.12,Math.min(1.8,rms*7));mouth.style.transform='scaleY('+level+')';raf=requestAnimationFrame(tick)}tick()}catch(e){document.title='NOVA Overlay — izin mikrofon diperlukan';}}
-window.addEventListener('pointerdown',()=>{if(!stream)startMic()},{once:true});
+if(micEnabled)window.addEventListener('pointerdown',()=>{if(!stream)startMic()},{once:true});
 </script></body></html>
