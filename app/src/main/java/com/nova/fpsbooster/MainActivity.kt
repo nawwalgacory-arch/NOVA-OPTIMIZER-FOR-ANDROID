@@ -198,8 +198,8 @@ class MainActivity : Activity() {
         super.onDestroy()
     }
 
-    private fun verifyUserAccess(onValid: () -> Unit) {
-        // Semua edisi kini menggunakan akses terbuka tanpa License Key.
+    private fun runWithOpenAccess(onValid: () -> Unit) {
+        // Semua fitur pada build universal dapat digunakan tanpa aktivasi.
         onValid()
     }
 
@@ -805,7 +805,7 @@ class MainActivity : Activity() {
                     10f, 0xFFFFB74D.toInt(), true))
             }
             addView(View(this@MainActivity), LinearLayout.LayoutParams(1, 0, 1f))
-            addView(button("REFRESH SYSTEM DATA") { verifyUserAccess { showDashboard() } })
+            addView(button("REFRESH SYSTEM DATA") { runWithOpenAccess { showDashboard() } })
         }
         lower.addView(systemPanel, LinearLayout.LayoutParams(0, dp(310), 1f))
         main.addView(lower, LinearLayout.LayoutParams(-1, 0, 1f))
@@ -1385,7 +1385,7 @@ class MainActivity : Activity() {
     }
 
     private fun optimizeAndLaunch() {
-        verifyUserAccess { performOptimizeAndLaunch() }
+        runWithOpenAccess { performOptimizeAndLaunch() }
     }
 
     private fun performOptimizeAndLaunch() {
@@ -1602,7 +1602,7 @@ class MainActivity : Activity() {
     }
 
     private fun showDeveloper() {
-        // Universal public build: no separate developer/license login surface.
+        // Legacy navigation returns to the universal dashboard.
         showDashboard()
     }
 
