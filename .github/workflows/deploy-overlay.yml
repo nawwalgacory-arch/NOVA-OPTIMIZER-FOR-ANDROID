@@ -1,0 +1,38 @@
+name: Deploy NOVA Talking Overlay
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Validate overlay source
+        run: |
+          cmp app/src/main/assets/overlay/index.html docs/overlay/index.html
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          html = Path("app/src/main/assets/overlay/index.html").read_text(encoding="utf-8")
+          scripts = re.findall(r"<script>([\\s\\S]*?)</script>", html)
+          if len(scripts) != 1:
+              raise SystemExit("Expected exactly one inline script")
+          Path("/tmp/nova-overlay.js").write_text(scripts[0], encoding="utf-8")
+          PY
+          node --check /tmp/nova-overlay.js
+      - name: Check Netlify deployment credentials
+        env:
+          NETLIFY_AUTH_TOKEN: ${{ secrets.NETLIFY_AUTH_TOKEN }}
+          NETLIFY_SITE_ID: ${{ secrets.NETLIFY_SITE_ID }}
+        run: |
+          test -n "$NETLIFY_AUTH_TOKEN" || { echo "::error::Add NETLIFY_AUTH_TOKEN in repository Actions secrets."; exit 1; }
+          test -n "$NETLIFY_SITE_ID" || { echo "::error::Add NETLIFY_SITE_ID in repository Actions secrets."; exit 1; }
+      - name: Deploy public HTTPS overlay
+        env:
+          NETLIFY_AUTH_TOKEN: ${{ secrets.NETLIFY_AUTH_TOKEN }}
+          NETLIFY_SITE_ID: ${{ secrets.NETLIFY_SITE_ID }}
+        run: npx --yes netlify-cli deploy --prod --dir=app/src/main/assets/overlay --site="$NETLIFY_SITE_ID" --auth="$NETLIFY_AUTH_TOKEN"
