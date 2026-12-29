@@ -27,6 +27,17 @@ The Boost control runs supported Android checks and can launch the selected game
 
 Shizuku-dependent actions are available only when Shizuku is running and NOVA has been granted permission. Resolution and density changes affect the Android display configuration. Use the reset action if the custom display profile causes layout problems. Do not apply settings you do not understand.
 
+## Public overlay hosting
+
+The overlay is packaged in the APK and mirrored at `docs/overlay/index.html`. To publish a public HTTPS URL without using a GitHub Pages address:
+
+1. Create a site in Netlify and connect this repository, or create an empty Netlify site.
+2. In the repository's GitHub Actions secrets, add `NETLIFY_AUTH_TOKEN` and `NETLIFY_SITE_ID`.
+3. Run **Deploy NOVA Talking Overlay** from the repository's Actions tab.
+4. Copy the production HTTPS URL shown in the deployment log and use it as the streaming Browser Source.
+
+The deployment workflow is manual and does not publish anything until both secrets are configured. No public URL is claimed before Netlify confirms a successful deployment. The published directory is `app/src/main/assets/overlay`.
+
 ## Build
 
 Requirements:
