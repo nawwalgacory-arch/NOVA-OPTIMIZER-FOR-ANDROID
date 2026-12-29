@@ -1166,33 +1166,71 @@ class FloatingPanelService : Service() {
             addSystemInfoVisibilityControl("SHOW CLOCK", "hud_show_clock", clockRow)
             addSystemInfoVisibilityControl("SHOW BATTERY", "hud_show_battery", batteryRow)
 
+            // Safe cleaner: only ask Android to trim caches; never enumerate shared user files.
             fun cleanerShizukuReady(): Boolean = try {
                 Shizuku.pingBinder() && Shizuku.checkSelfPermission() == android.content.pm.PackageManager.PERMISSION_GRANTED
             } catch (_: Exception) { false }
-            cleanerDetails.addView(cleanerActionButton("SYSTEM CACHE") {
-                if (!cleanerShizukuReady()) {
-                    cleanerResult.text = "Shizuku belum aktif. Cache sistem tidak dijalankan."
-                } else {
-                    cleanerResult.text = "Android sedang memangkas cache yang dinilai aman…"
-                    Thread {
-                        val output = runShizukuCommand("echo NOVA_BEFORE; df -k /data; pm trim-caches 2G; echo NOVA_TRIM_EXIT:\\$?; echo NOVA_AFTER; df -k /data")
-                        val exitCode = output?.let { Regex("NOVA_TRIM_EXIT:(\\d+)").find(it)?.groupValues?.getOrNull(1)?.toIntOrNull() }
-                        fun availableKb(marker: String): Long? {
-                            val section = output?.substringAfter(marker, "") ?: return null
-                            return section.lineSequence().map { it.trim().split(Regex("\\s+")) }
-                                .firstNotNullOfOrNull { parts -> if (parts.lastOrNull() == "/data") parts.getOrNull(3)?.toLongOrNull() else null }
-                        }
-                        val before = availableKb("NOVA_BEFORE")
-                        val after = availableKb("NOVA_AFTER")
-                        val freed = if (before != null && after != null) ((after - before).coerceAtLeast(0L) * 1024L) else 0L
-                        handler.post {
-                            cleanerResult.text = if (exitCode == 0) {
-                                "Pembersihan cache selesai. Ruang kosong bertambah " + (freed / 1048576L) + " MB. Data game dan file pribadi tidak disentuh."
-                            } else "Pembersihan gagal. Pastikan Shizuku aktif dan izin NOVA diberikan."
-                        }
-                    }.start()
+            val cleanerDetails = LinearLayout(this@FloatingPanelService).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(dp(7), dp(7), dp(7), dp(7))
+                background = GradientDrawable().apply {
+                    setColor(Color.rgb(7, 16, 27))
+                    cornerRadius = dp(8).toFloat()
+                    setStroke(dp(1), Color.rgb(0, 145, 190))
                 }
+                visibility = View.GONE
+            }
+            val cleanerResult = TextView(this@FloatingPanelService).apply {
+                text = "Hanya cache yang dinilai aman oleh Android yang dapat dibersihkan."
+                textSize = 9f
+                setTextColor(Color.rgb(165, 190, 205))
+                setPadding(0, dp(2), 0, dp(5))
+            }
+            cleanerDetails.addView(TextView(this@FloatingPanelService).apply {
+                text = "NOVA SAFE CLEAN"
+                textSize = 9f
+                typeface = Typeface.DEFAULT_BOLD
+                setTextColor(Color.rgb(0, 195, 230))
             })
+            cleanerDetails.addView(cleanerResult)
+            val cleanerAction = Button(this@FloatingPanelService).apply {
+                text = "SYSTEM CACHE"
+                isAllCaps = false
+                textSize = 9f
+                setTextColor(Color.WHITE)
+                background = GradientDrawable().apply {
+                    setColor(Color.rgb(0, 92, 150))
+                    cornerRadius = dp(8).toFloat()
+                    setStroke(dp(1), Color.rgb(0, 190, 255))
+                }
+                setOnClickListener {
+                    if (!cleanerShizukuReady()) {
+                        cleanerResult.text = "Shizuku belum aktif atau izin NOVA belum diberikan. Tidak ada perubahan."
+                    } else {
+                        isEnabled = false
+                        cleanerResult.text = "Android sedang memangkas cache yang dinilai aman…"
+                        Thread {
+                            val output = runShizukuCommand("echo NOVA_BEFORE; df -k /data; pm trim-caches 2G; echo NOVA_TRIM_EXIT:\\$?; echo NOVA_AFTER; df -k /data")
+                            val exitCode = output?.let { Regex("NOVA_TRIM_EXIT:(\\d+)").find(it)?.groupValues?.getOrNull(1)?.toIntOrNull() }
+                            fun availableKb(marker: String): Long? {
+                                val section = output?.substringAfter(marker, "") ?: return null
+                                return section.lineSequence().map { it.trim().split(Regex("\\s+")) }
+                                    .firstNotNullOfOrNull { parts -> if (parts.lastOrNull() == "/data") parts.getOrNull(3)?.toLongOrNull() else null }
+                            }
+                            val before = availableKb("NOVA_BEFORE")
+                            val after = availableKb("NOVA_AFTER")
+                            val freed = if (before != null && after != null) ((after - before).coerceAtLeast(0L) * 1024L) else 0L
+                            handler.post {
+                                cleanerResult.text = if (exitCode == 0) {
+                                    "Selesai. Ruang kosong bertambah " + (freed / 1048576L) + " MB. Data game dan file pribadi tidak disentuh."
+                                } else "Pembersihan gagal. Periksa layanan dan izin Shizuku."
+                                isEnabled = true
+                            }
+                        }.start()
+                    }
+                }
+            }
+            cleanerDetails.addView(cleanerAction)
             val cleanerRow = LinearLayout(this@FloatingPanelService).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
@@ -1203,8 +1241,14 @@ class FloatingPanelService : Service() {
                     typeface = Typeface.DEFAULT_BOLD
                     setTextColor(Color.rgb(0, 190, 255))
                 }, LinearLayout.LayoutParams(0, -2, 1f))
-                addView(cleanerActionButton("OPEN") {
-                    cleanerDetails.visibility = if (cleanerDetails.visibility == View.VISIBLE) View.GONE else View.VISIBLE
+                addView(Button(this@FloatingPanelService).apply {
+                    text = "OPEN"
+                    isAllCaps = false
+                    textSize = 9f
+                    setTextColor(Color.WHITE)
+                    setOnClickListener {
+                        cleanerDetails.visibility = if (cleanerDetails.visibility == View.VISIBLE) View.GONE else View.VISIBLE
+                    }
                 })
             }
             detailsHost.addView(cleanerRow)
