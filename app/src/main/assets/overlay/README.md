@@ -26,7 +26,7 @@ Examples:
 2. Add its public HTTPS URL as a Browser Source.
 3. Enable transparent background in the streaming app, if that option exists.
 4. Set the source dimensions to match the stream canvas.
-5. Start with `mic=0`. Microphone-reactive mode requires browser permission and may be blocked by some embedded browser sources.
+5. Start with `mic=0`. Microphone-reactive mode requires browser permission and may be blocked by some embedded browser sources. Tap or press Enter/Space on the Browser Source to request access. If the microphone disconnects, the overlay resets its mouth animation and can request access again.
 
 Image backgrounds must be reachable through an HTTPS URL. A local Android gallery URI is not automatically accessible to a remote Browser Source.
 
